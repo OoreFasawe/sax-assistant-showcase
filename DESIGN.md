@@ -1,6 +1,7 @@
 # Sax Content Assistant — Design (v1)
 
 Status: **approved 2026-11-07**; implemented and running since Nov 2026 (see README.md). Decisions are dated inline.
+This is the design of the private version I use for my own content; this public clone ships the same code with fictional data, and sections about my real strategy and characters (§2, §12) are made generic.
 Owner: you (single user). This doc is the source of truth; update it when decisions change.
 
 ---

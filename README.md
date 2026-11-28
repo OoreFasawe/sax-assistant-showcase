@@ -4,7 +4,9 @@ A personal assistant for a saxophone content creator. Every week it reviews how 
 
 It's built around one rule: **code computes every number; the LLM only interprets, and code checks what it says.**
 
-> **This is the public showcase.** The real assistant runs privately for one creator since Nov 2026. Here, everything in `data/`, `profile.yaml`, `briefs/` and `reports/` is **fictional sample data** made by [`tools/make_sample_data.py`](tools/make_sample_data.py), so you can run the whole pipeline yourself. See [Try it](#try-it-with-the-sample-data).
+> **This is a generic public clone of a private repository.** I'm the repo owner and a saxophone content creator, and I use the private version every week for my own Instagram content. It has the same code, but runs on my real metrics, my profile and characters, and my messages to the bot, which is why it stays private. Changes are made there first and copied here.
+>
+> Everything in `data/`, `profile.yaml`, `briefs/` and `reports/` in this repo is **fictional sample data** made by [`tools/make_sample_data.py`](tools/make_sample_data.py), so you can run the whole pipeline yourself. See [Try it](#try-it-with-the-sample-data).
 
 ---
 
