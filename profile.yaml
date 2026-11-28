@@ -1,0 +1,45 @@
+# FICTIONAL sample profile (the real creator's profile is private).
+# What the assistant believes about the creator and their content (DESIGN.md §12).
+# "stated" = the creator said it, so the bot never changes it without asking;
+# "inferred" = the bot's guess from data, shown for confirmation.
+
+schedule:
+  # Alternate performance week <-> funny week, continuing from the last post's slot.
+  rhythm: [performance, funny]
+  overrides: []
+
+production:
+  hours_per_video: [4, 8]
+  process: ideate Wed/Thu -> shoot Sat/Sun -> edit same day as shoot -> post a later day
+
+educational_test:
+  status: not_started              # not_started | running | done
+  started_week: null
+  posts_done: 0
+
+characters:
+  continuity: >-
+    Loose canon. Characters are alter egos of the creator; suggest callbacks, never enforce
+    consistency, and don't tie them to one premise.
+  roster:
+    - {name: Reginald, status: established, personality: "Stern British conductor; expects professionalism, gets chaos"}
+    - {name: Squeaky, status: established, personality: "Eager beginner; every note is a surprise, mostly to them"}
+    - name: Vibrato
+      status: introduced
+      aliases: [Maestro Vibrato]
+      personality: "Italian, dramatic, uses plastic reeds and is proud of it"
+
+preferences:
+  - {statement: "Natural humour; avoid generic or cheesy", category: humour, source: stated}
+  - {statement: "All videos under 50s", category: constraint, source: stated}
+  - {statement: "Relatable videos 10–20s", category: constraint, source: stated}
+  - {statement: "Ideas must be something the creator would actually make", category: goal, source: stated}
+
+audience_hypotheses:
+  - {statement: "Shares come from relatable band moments sax players send to each other", source: stated, evidence: []}
+  - {statement: "Follows come from recurring characters and quick how-to tips", source: stated, evidence: []}
+
+experiment_candidates:
+  - "Seed comment as question vs. punchline (comments/1k reach)"
+  - "Hook variants"
+  - "Single vs. two-character sketches"

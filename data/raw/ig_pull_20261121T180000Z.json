@@ -1,0 +1,499 @@
+{
+  "pulled_at": "2026-11-21T18:00:00+00:00",
+  "source": "fictional_sample",
+  "account": {
+    "id": "9000",
+    "username": "sample_sax_creator",
+    "media_count": 23
+  },
+  "media": [
+    {
+      "id": "90000000000000023",
+      "caption": "Vibrato lesson gone wrong.\n\n#saxophone #sample",
+      "media_type": "VIDEO",
+      "media_product_type": "REELS",
+      "timestamp": "2026-11-16T23:02:26+0000",
+      "permalink": "https://www.instagram.com/reel/SAMPLE23/",
+      "insights": {
+        "views": 3005,
+        "reach": 1837,
+        "saved": 5,
+        "shares": 8,
+        "likes": 87,
+        "comments": 4,
+        "ig_reels_avg_watch_time": 29924,
+        "reels_skip_rate": 26.9,
+        "total_interactions": 104,
+        "ig_reels_video_view_total_time": 89924257
+      },
+      "insight_errors": {}
+    },
+    {
+      "id": "90000000000000022",
+      "caption": "Christmas set rehearsal.\n\n#saxophone #sample",
+      "media_type": "VIDEO",
+      "media_product_type": "REELS",
+      "timestamp": "2026-11-09T02:19:12+0000",
+      "permalink": "https://www.instagram.com/reel/SAMPLE22/",
+      "insights": {
+        "views": 2127,
+        "reach": 1416,
+        "saved": 3,
+        "shares": 8,
+        "likes": 68,
+        "comments": 7,
+        "ig_reels_avg_watch_time": 14685,
+        "reels_skip_rate": 54.3,
+        "total_interactions": 86,
+        "ig_reels_video_view_total_time": 31235777
+      },
+      "insight_errors": {}
+    },
+    {
+      "id": "90000000000000021",
+      "caption": "Plastic vs cane.\n\n#saxophone #sample",
+      "media_type": "VIDEO",
+      "media_product_type": "REELS",
+      "timestamp": "2026-10-31T02:56:47+0000",
+      "permalink": "https://www.instagram.com/reel/SAMPLE21/",
+      "insights": {
+        "views": 6297,
+        "reach": 4137,
+        "saved": 22,
+        "shares": 16,
+        "likes": 216,
+        "comments": 14,
+        "ig_reels_avg_watch_time": 20479,
+        "reels_skip_rate": 27.2,
+        "total_interactions": 268,
+        "ig_reels_video_view_total_time": 128961410
+      },
+      "insight_errors": {}
+    },
+    {
+      "id": "90000000000000020",
+      "caption": "Wrong key panic.\n\n#saxophone #sample",
+      "media_type": "VIDEO",
+      "media_product_type": "REELS",
+      "timestamp": "2026-10-16T23:43:21+0000",
+      "permalink": "https://www.instagram.com/reel/SAMPLE20/",
+      "insights": {
+        "views": 34576,
+        "reach": 22857,
+        "saved": 76,
+        "shares": 74,
+        "likes": 1088,
+        "comments": 70,
+        "ig_reels_avg_watch_time": 12337,
+        "reels_skip_rate": 22.0,
+        "total_interactions": 1308,
+        "ig_reels_video_view_total_time": 426585355
+      },
+      "insight_errors": {}
+    },
+    {
+      "id": "90000000000000019",
+      "caption": "Pop hit, but jazz.\n\n#saxophone #sample",
+      "media_type": "VIDEO",
+      "media_product_type": "REELS",
+      "timestamp": "2026-10-04T01:07:45+0000",
+      "permalink": "https://www.instagram.com/reel/SAMPLE19/",
+      "insights": {
+        "views": 1047,
+        "reach": 750,
+        "saved": 2,
+        "shares": 2,
+        "likes": 35,
+        "comments": 2,
+        "ig_reels_avg_watch_time": 9515,
+        "reels_skip_rate": 67.3,
+        "total_interactions": 41,
+        "ig_reels_video_view_total_time": 9962833
+      },
+      "insight_errors": {}
+    },
+    {
+      "id": "90000000000000018",
+      "caption": "Transposing at gunpoint.\n\n#saxophone #sample",
+      "media_type": "VIDEO",
+      "media_product_type": "REELS",
+      "timestamp": "2026-09-21T01:07:22+0000",
+      "permalink": "https://www.instagram.com/reel/SAMPLE18/",
+      "insights": {
+        "views": 3914,
+        "reach": 2576,
+        "saved": 5,
+        "shares": 8,
+        "likes": 177,
+        "comments": 15,
+        "ig_reels_avg_watch_time": 9865,
+        "reels_skip_rate": 35.3,
+        "total_interactions": 205,
+        "ig_reels_video_view_total_time": 38612591
+      },
+      "insight_errors": {}
+    },
+    {
+      "id": "90000000000000017",
+      "caption": "Sunset rooftop take.\n\n#saxophone #sample",
+      "media_type": "VIDEO",
+      "media_product_type": "REELS",
+      "timestamp": "2026-09-12T10:00:52+0000",
+      "permalink": "https://www.instagram.com/reel/SAMPLE17/",
+      "insights": {
+        "views": 1913,
+        "reach": 1310,
+        "saved": 5,
+        "shares": 8,
+        "likes": 48,
+        "comments": 3,
+        "ig_reels_avg_watch_time": 14512,
+        "reels_skip_rate": 44.5,
+        "total_interactions": 64,
+        "ig_reels_video_view_total_time": 27762572
+      },
+      "insight_errors": {}
+    },
+    {
+      "id": "90000000000000016",
+      "caption": "Conductor meltdown.\n\n#saxophone #sample",
+      "media_type": "VIDEO",
+      "media_product_type": "REELS",
+      "timestamp": "2026-09-02T23:47:40+0000",
+      "permalink": "https://www.instagram.com/reel/SAMPLE16/",
+      "insights": {
+        "views": 129502,
+        "reach": 79947,
+        "saved": 224,
+        "shares": 715,
+        "likes": 5307,
+        "comments": 535,
+        "ig_reels_avg_watch_time": 24913,
+        "reels_skip_rate": 23.0,
+        "total_interactions": 6781,
+        "ig_reels_video_view_total_time": 3226329180
+      },
+      "insight_errors": {}
+    },
+    {
+      "id": "90000000000000015",
+      "caption": "Breathing trick.\n\n#saxophone #sample",
+      "media_type": "VIDEO",
+      "media_product_type": "REELS",
+      "timestamp": "2026-08-25T11:20:05+0000",
+      "permalink": "https://www.instagram.com/reel/SAMPLE15/",
+      "insights": {
+        "views": 9147,
+        "reach": 5462,
+        "saved": 46,
+        "shares": 32,
+        "likes": 243,
+        "comments": 18,
+        "ig_reels_avg_watch_time": 9512,
+        "reels_skip_rate": 31.3,
+        "total_interactions": 339,
+        "ig_reels_video_view_total_time": 87011062
+      },
+      "insight_errors": {}
+    },
+    {
+      "id": "90000000000000014",
+      "caption": "Street corner set.\n\n#saxophone #sample",
+      "media_type": "VIDEO",
+      "media_product_type": "REELS",
+      "timestamp": "2026-08-16T11:59:06+0000",
+      "permalink": "https://www.instagram.com/reel/SAMPLE14/",
+      "insights": {
+        "views": 2141,
+        "reach": 1320,
+        "saved": 4,
+        "shares": 8,
+        "likes": 51,
+        "comments": 6,
+        "ig_reels_avg_watch_time": 22318,
+        "reels_skip_rate": 50.7,
+        "total_interactions": 69,
+        "ig_reels_video_view_total_time": 47783641
+      },
+      "insight_errors": {}
+    },
+    {
+      "id": "90000000000000013",
+      "caption": "Neighbour complaint.\n\n#saxophone #sample",
+      "media_type": "VIDEO",
+      "media_product_type": "REELS",
+      "timestamp": "2026-08-07T06:13:22+0000",
+      "permalink": "https://www.instagram.com/reel/SAMPLE13/",
+      "insights": {
+        "views": 2356,
+        "reach": 1432,
+        "saved": 6,
+        "shares": 9,
+        "likes": 63,
+        "comments": 4,
+        "ig_reels_avg_watch_time": 13164,
+        "reels_skip_rate": 37.7,
+        "total_interactions": 82,
+        "ig_reels_video_view_total_time": 31015698
+      },
+      "insight_errors": {}
+    },
+    {
+      "id": "90000000000000012",
+      "caption": "Embouchure in 15 seconds.\n\n#saxophone #sample",
+      "media_type": "VIDEO",
+      "media_product_type": "REELS",
+      "timestamp": "2026-07-28T22:07:26+0000",
+      "permalink": "https://www.instagram.com/reel/SAMPLE12/",
+      "insights": {
+        "views": 5804,
+        "reach": 4329,
+        "saved": 30,
+        "shares": 12,
+        "likes": 273,
+        "comments": 12,
+        "ig_reels_avg_watch_time": 6309,
+        "reels_skip_rate": 29.2,
+        "total_interactions": 327,
+        "ig_reels_video_view_total_time": 36618508
+      },
+      "insight_errors": {}
+    },
+    {
+      "id": "90000000000000011",
+      "caption": "Reeds explained badly.\n\n#saxophone #sample",
+      "media_type": "VIDEO",
+      "media_product_type": "REELS",
+      "timestamp": "2026-07-20T15:59:44+0000",
+      "permalink": "https://www.instagram.com/reel/SAMPLE11/",
+      "insights": {
+        "views": 3190,
+        "reach": 2435,
+        "saved": 14,
+        "shares": 21,
+        "likes": 87,
+        "comments": 8,
+        "ig_reels_avg_watch_time": 15577,
+        "reels_skip_rate": 27.8,
+        "total_interactions": 130,
+        "ig_reels_video_view_total_time": 49690820
+      },
+      "insight_errors": {}
+    },
+    {
+      "id": "90000000000000010",
+      "caption": "Every sax player at a jam.\n\n#saxophone #sample",
+      "media_type": "VIDEO",
+      "media_product_type": "REELS",
+      "timestamp": "2026-07-12T01:57:37+0000",
+      "permalink": "https://www.instagram.com/reel/SAMPLE10/",
+      "insights": {
+        "views": 3574,
+        "reach": 2449,
+        "saved": 5,
+        "shares": 28,
+        "likes": 79,
+        "comments": 5,
+        "ig_reels_avg_watch_time": 10825,
+        "reels_skip_rate": 32.1,
+        "total_interactions": 117,
+        "ig_reels_video_view_total_time": 38689007
+      },
+      "insight_errors": {}
+    },
+    {
+      "id": "90000000000000009",
+      "caption": "Loop pedal duet.\n\n#saxophone #sample",
+      "media_type": "VIDEO",
+      "media_product_type": "REELS",
+      "timestamp": "2026-07-03T05:23:44+0000",
+      "permalink": "https://www.instagram.com/reel/SAMPLE09/",
+      "insights": {
+        "views": 1156,
+        "reach": 799,
+        "saved": 2,
+        "shares": 6,
+        "likes": 46,
+        "comments": 4,
+        "ig_reels_avg_watch_time": 9648,
+        "reels_skip_rate": 58.5,
+        "total_interactions": 58,
+        "ig_reels_video_view_total_time": 11154172
+      },
+      "insight_errors": {}
+    },
+    {
+      "id": "90000000000000007",
+      "caption": "Metronome betrayal.\n\n#saxophone #sample",
+      "media_type": "VIDEO",
+      "media_product_type": "REELS",
+      "timestamp": "2026-06-29T15:35:37+0000",
+      "permalink": "https://www.instagram.com/reel/SAMPLE07/",
+      "insights": {
+        "views": 2586,
+        "reach": 1954,
+        "saved": 8,
+        "shares": 9,
+        "likes": 77,
+        "comments": 8,
+        "ig_reels_avg_watch_time": 6079,
+        "reels_skip_rate": 38.7,
+        "total_interactions": 102,
+        "ig_reels_video_view_total_time": 15721908
+      },
+      "insight_errors": {}
+    },
+    {
+      "id": "90000000000000008",
+      "caption": "Wedding gig medley.\n\n#saxophone #sample",
+      "media_type": "VIDEO",
+      "media_product_type": "REELS",
+      "timestamp": "2026-06-24T00:05:56+0000",
+      "permalink": "https://www.instagram.com/reel/SAMPLE08/",
+      "insights": {
+        "views": 1947,
+        "reach": 1328,
+        "saved": 2,
+        "shares": 9,
+        "likes": 90,
+        "comments": 3,
+        "ig_reels_avg_watch_time": 12143,
+        "reels_skip_rate": 45.3,
+        "total_interactions": 104,
+        "ig_reels_video_view_total_time": 23643138
+      },
+      "insight_errors": {}
+    },
+    {
+      "id": "90000000000000006",
+      "caption": "Blue Bossa cover.\n\n#saxophone #sample",
+      "media_type": "VIDEO",
+      "media_product_type": "REELS",
+      "timestamp": "2026-06-14T07:47:17+0000",
+      "permalink": "https://www.instagram.com/reel/SAMPLE06/",
+      "insights": {
+        "views": 2108,
+        "reach": 1347,
+        "saved": 1,
+        "shares": 8,
+        "likes": 75,
+        "comments": 10,
+        "ig_reels_avg_watch_time": 15780,
+        "reels_skip_rate": 64.7,
+        "total_interactions": 94,
+        "ig_reels_video_view_total_time": 33265068
+      },
+      "insight_errors": {}
+    },
+    {
+      "id": "90000000000000005",
+      "caption": "Take Five cover.\n\n#saxophone #sample",
+      "media_type": "VIDEO",
+      "media_product_type": "REELS",
+      "timestamp": "2026-06-05T08:28:25+0000",
+      "permalink": "https://www.instagram.com/reel/SAMPLE05/",
+      "insights": {
+        "views": 1669,
+        "reach": 1269,
+        "saved": 4,
+        "shares": 8,
+        "likes": 67,
+        "comments": 9,
+        "ig_reels_avg_watch_time": 11274,
+        "reels_skip_rate": 49.4,
+        "total_interactions": 88,
+        "ig_reels_video_view_total_time": 18816605
+      },
+      "insight_errors": {}
+    },
+    {
+      "id": "90000000000000004",
+      "caption": "Fly Me to the Moon cover.\n\n#saxophone #sample",
+      "media_type": "VIDEO",
+      "media_product_type": "REELS",
+      "timestamp": "2026-05-29T05:27:35+0000",
+      "permalink": "https://www.instagram.com/reel/SAMPLE04/",
+      "insights": {
+        "views": 1548,
+        "reach": 980,
+        "saved": 1,
+        "shares": 5,
+        "likes": 49,
+        "comments": 7,
+        "ig_reels_avg_watch_time": 15920,
+        "reels_skip_rate": 61.9,
+        "total_interactions": 62,
+        "ig_reels_video_view_total_time": 24645503
+      },
+      "insight_errors": {}
+    },
+    {
+      "id": "90000000000000003",
+      "caption": "Scales at 6am.\n\n#saxophone #sample",
+      "media_type": "VIDEO",
+      "media_product_type": "REELS",
+      "timestamp": "2026-05-21T10:26:50+0000",
+      "permalink": "https://www.instagram.com/reel/SAMPLE03/",
+      "insights": {
+        "views": 578,
+        "reach": 372,
+        "saved": 0,
+        "shares": 0,
+        "likes": 12,
+        "comments": 0,
+        "ig_reels_avg_watch_time": 5679,
+        "reels_skip_rate": 62.1,
+        "total_interactions": 12,
+        "ig_reels_video_view_total_time": 3282762
+      },
+      "insight_errors": {}
+    },
+    {
+      "id": "90000000000000002",
+      "caption": "Autumn Leaves cover.\n\n#saxophone #sample",
+      "media_type": "VIDEO",
+      "media_product_type": "REELS",
+      "timestamp": "2026-05-14T01:06:59+0000",
+      "permalink": "https://www.instagram.com/reel/SAMPLE02/",
+      "insights": {
+        "views": 1119,
+        "reach": 667,
+        "saved": 2,
+        "shares": 2,
+        "likes": 46,
+        "comments": 1,
+        "ig_reels_avg_watch_time": 13190,
+        "reels_skip_rate": 65.8,
+        "total_interactions": 51,
+        "ig_reels_video_view_total_time": 14760693
+      },
+      "insight_errors": {}
+    },
+    {
+      "id": "90000000000000001",
+      "caption": "Moon River cover.\n\n#saxophone #sample",
+      "media_type": "VIDEO",
+      "media_product_type": "REELS",
+      "timestamp": "2026-05-07T10:10:15+0000",
+      "permalink": "https://www.instagram.com/reel/SAMPLE01/",
+      "insights": {
+        "views": 1049,
+        "reach": 693,
+        "saved": 1,
+        "shares": 1,
+        "likes": 34,
+        "comments": 1,
+        "ig_reels_avg_watch_time": 8243,
+        "reels_skip_rate": 53.0,
+        "total_interactions": 37,
+        "ig_reels_video_view_total_time": 8646993
+      },
+      "insight_errors": {}
+    }
+  ],
+  "unsupported_metrics": {
+    "REELS": [],
+    "FEED": []
+  },
+  "stopped_early": null
+}

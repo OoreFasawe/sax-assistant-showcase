@@ -1,0 +1,515 @@
+#!/usr/bin/env python3
+"""Build step 4: weekly brief writer (DESIGN.md §7–9).
+
+Code computes every number (scripts/stats.py); the LLM only arranges and interprets them.
+The model must return a fixed JSON structure; a validator then checks it and sends the
+problems back for a fix (at most MAX_RETRIES times) before anything is saved.
+
+    .venv/bin/python scripts/brief.py              # write briefs/<date>.md (+ .json, .summary.txt)
+    .venv/bin/python scripts/brief.py --dry-run    # build the request, don't call the API
+    .venv/bin/python scripts/brief.py --validate briefs/<date>.json   # re-check a saved brief
+
+Needs OPENAI_API_KEY in .env (OPENAI_MODEL optional, default below).
+"""
+import argparse
+import json
+import re
+import sqlite3
+import sys
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import profile_store
+
+import stats
+from ig_first_pull import load_env
+
+ROOT = Path(__file__).resolve().parent.parent
+BRIEFS = ROOT / "briefs"
+IDEAS = ROOT / "data" / "ideas.jsonl"
+PROFILE = ROOT / "profile.yaml"
+TZ = ZoneInfo("America/Los_Angeles")
+
+DEFAULT_MODEL = "gpt-6.1-sol"   # chosen 2026-11-14 against current pricing (DESIGN.md §5)
+REASONING_EFFORT = "medium"
+MAX_RETRIES = 2
+# USD per 1M tokens (input, output), for the cost line only. Verified 2026-11-14.
+PRICES = {"gpt-6.1-sol": (2.00, 10.00), "gpt-6-astra": (10.00, 50.00),
+          "gpt-6.1-terra": (1.00, 5.00), "gpt-6-luna": (0.10, 0.50)}
+
+FORMATS_BY_SLOT = {"performance": {"performance"}, "funny": {"sketch", "relatable"},
+                   "educational": {"educational"}}
+LABELS = ["observed", "interpretation", "speculation", "caution"]
+# Rule 8: correlation language only. Checked in claims about data, not in experiment design.
+CAUSAL = re.compile(r"\b(caused|causes|because of|led to|leads to|drove|drives|resulted in|"
+                    r"due to|made (it|them) (go|perform))\b", re.I)
+FREE_INTS = 10   # whole numbers up to this are allowed anywhere ("2 of 5 posts", "week 1 of 4")
+
+
+# ---------------------------------------------------------------------------------------
+# Inputs
+# ---------------------------------------------------------------------------------------
+
+def r1(v):
+    return None if v is None else round(v, 1)
+
+
+def build_facts(conn):
+    """Everything the model may cite, keyed by video id. Rounded the way the report shows it."""
+    c = stats.compute(conn)
+    extra = {r["id"]: dict(r) for r in conn.execute(
+        "SELECT id, slot, tags, characters, hook, length_s, seed_comment, effort_hours, "
+        "self_rating FROM videos")}
+    posts = []
+    for p in c["life"]:
+        cell = (p["platform"], p["format"], p["era"])
+        v = extra[p["id"]]
+        metrics = {
+            "reach": p.get("reach"), "views": p.get("views"), "saves": p.get("saves"),
+            "shares": p.get("shares"), "follows": p["follows"],
+            "saves_per_1k_reach": r1(p["saves_1k"]), "shares_per_1k_reach": r1(p["shares_1k"]),
+            "follows_per_1k_reach": r1(p["follows_1k"]), "avg_watch_s": r1(p.get("avg_watch_s")),
+            "skip_rate_pct": r1(p.get("skip_rate")),
+            "completion_pct": None if p["completion"] is None else round(100 * p["completion"]),
+        }
+        # Post ÷ its cell median, only where the cell has a baseline (n >= MIN_N).
+        vs = {}
+        for key, _, _ in stats.METRICS:
+            med = c["medians"].get((cell, key))
+            if med and p.get(key) is not None:
+                vs[key] = round(p[key] / med, 1)
+        posts.append({
+            "id": p["id"], "title": p["concept"], "posted": (p["posted_at"] or "")[:10],
+            "platform": p["platform"], "format": p["format"], "slot": v["slot"], "era": p["era"],
+            "age_days": None if p.get("age_hours") is None else round(p["age_hours"] / 24),
+            "still_climbing": p in c["young"],
+            "length_s": v["length_s"], "hook": v["hook"],
+            "characters": json.loads(v["characters"]), "tags": json.loads(v["tags"]),
+            "seed_comment": v["seed_comment"], "effort_hours": v["effort_hours"],
+            "self_rating_of_10": v["self_rating"],
+            "metrics": metrics, "vs_cell_median": vs,
+            "outlier_in": [k for cl, q, k, _ in c["outliers"] if q is p],
+        })
+    baselines = []
+    for (cell, key), (status, n) in sorted(c["cell_status"].items()):
+        med = c["medians"][(cell, key)]
+        if key == "completion" and med is not None:
+            med = med * 100
+        baselines.append({"platform": cell[0], "format": cell[1], "era": cell[2], "metric": key,
+                          "median": r1(med), "n": n, "status": status})
+    return {
+        "rules": {"min_n_for_baseline": stats.MIN_N, "outlier_multiple": stats.OUTLIER_X,
+                  "snapshot_kind": "IG lifetime (ages differ; compare rates, not counts)",
+                  "note": "No d7/d30 snapshots exist yet; the system will collect them "
+                          "automatically (don't ask the creator to). Follows are entered by hand."},
+        "posts": posts, "baselines": baselines,
+    }
+
+
+def next_week_slot(conn, profile, today):
+    """Monday of next week, and the slot for it: a profile override wins, otherwise alternate
+    from the slot of the most recent post (DESIGN.md §3)."""
+    week_of = today + timedelta(days=7 - today.weekday())
+    for o in profile.get("schedule", {}).get("overrides", []) or []:
+        if str(o.get("week_of")) == week_of.isoformat():
+            return week_of, o["slot"], o.get("also_ok", []), "set by you in profile.yaml"
+    rhythm = profile["schedule"]["rhythm"]
+    row = conn.execute(
+        "SELECT v.slot FROM videos v JOIN platform_posts p ON p.video_id = v.id "
+        f"WHERE v.slot IN ({','.join('?' * len(rhythm))}) ORDER BY p.posted_at DESC LIMIT 1",
+        rhythm).fetchone()
+    last = row[0] if row else rhythm[-1]
+    nxt = rhythm[(rhythm.index(last) + 1) % len(rhythm)]
+    return week_of, nxt, [], f"alternates from the last post's slot ({last})"
+
+
+def recent_ideas(exclude_brief, limit=30):
+    """Past suggestions with their latest status (made / rejected / parked, from your Telegram
+    replies), minus any from a brief we're about to regenerate."""
+    if not IDEAS.exists():
+        return []
+    lines = [json.loads(l) for l in IDEAS.read_text().splitlines() if l.strip()]
+    ideas = [dict(l) for l in lines if l.get("type") != "status"]
+    by_key = {(i["brief"], i["kind"]): i for i in ideas}
+    for st in (l for l in lines if l.get("type") == "status"):   # file order = time order
+        idea = by_key.get((st["brief"], st["kind"]))
+        if idea:
+            idea["status"], idea["reason"] = st["status"], st.get("reason")
+    return [i for i in ideas if i["brief"] != exclude_brief][-limit:]
+
+
+# ---------------------------------------------------------------------------------------
+# What we ask for
+# ---------------------------------------------------------------------------------------
+
+def _claim():
+    return {"type": "object", "additionalProperties": False,
+            "required": ["label", "text", "cites"],
+            "properties": {"label": {"type": "string", "enum": LABELS},
+                           "text": {"type": "string"},
+                           "cites": {"type": "array", "items": {"type": "string"}}}}
+
+
+SCHEMA = {
+    "type": "object", "additionalProperties": False,
+    "required": ["headline", "last_post", "page", "main_experiment", "backups", "edu_test",
+                 "questions_for_you"],
+    "properties": {
+        "headline": {"type": "string"},
+        "last_post": {"type": "object", "additionalProperties": False,
+                      "required": ["post_id", "read"],
+                      "properties": {"post_id": {"type": "string"},
+                                     "read": {"type": "array", "items": _claim()}}},
+        "page": {"type": "array", "items": _claim()},
+        "main_experiment": {
+            "type": "object", "additionalProperties": False,
+            "required": ["idea", "format", "est_effort_hours", "hypothesis", "variable",
+                         "keep_same", "evidence", "alternatives", "success_metric", "review",
+                         "what_we_learn"],
+            "properties": {
+                "idea": {"type": "string"}, "format": {"type": "string"},
+                "est_effort_hours": {"type": "number"}, "hypothesis": {"type": "string"},
+                "variable": {"type": "string"},
+                "keep_same": {"type": "array", "items": {"type": "string"}},
+                "evidence": {"type": "array", "items": _claim()},
+                "alternatives": {"type": "string"}, "success_metric": {"type": "string"},
+                "review": {"type": "string"}, "what_we_learn": {"type": "string"}}},
+        "backups": {"type": "array", "items": {
+            "type": "object", "additionalProperties": False,
+            "required": ["idea", "format", "est_effort_hours", "low_effort", "why"],
+            "properties": {"idea": {"type": "string"}, "format": {"type": "string"},
+                           "est_effort_hours": {"type": "number"},
+                           "low_effort": {"type": "boolean"}, "why": {"type": "string"}}}},
+        "edu_test": {"type": "string"},
+        "questions_for_you": {"type": "array", "items": {"type": "string"}},
+    },
+}
+
+INSTRUCTIONS = """\
+You write a weekly brief for a saxophone creator who posts short videos (performances,
+character sketches, relatable funny clips, occasional educational posts). You get their stats,
+profile and past ideas as JSON. Write in plain, friendly English, like a sharp collaborator.
+
+Hard rules (a validator rejects the brief if you break them):
+1. Every claim has a label: observed (a fact in the data), interpretation (your reading of
+   facts), speculation (a guess), caution (a data limit the reader must know).
+2. observed claims must cite at least one post id from posts[].id in "cites". Cite every post
+   whose numbers you mention, in any claim.
+3. Use ONLY numbers that appear in the data, rounded as given. Never compute new numbers
+   (no new averages, differences or percentages). Small counts like "2 of 5 posts" are fine.
+4. Correlation language only ("coincided with", "associated with"); never "caused", "led to",
+   "drove", "because of", "due to". One post is directional, never proof.
+5. Compare rates per 1k reach, not raw counts; lifetime ages differ. A cell with
+   status "insufficient data" has no baseline: do not compare against it.
+6. Posts with still_climbing=true are early reads; say so.
+7. In text, refer to posts by title (e.g. "Mouthpiece myths"), never by id.
+8. Labels go ONLY in a claim's "label" field. Never start any text (claims, ideas, experiment
+   fields, backups, edu_test, headline) with "Observed:", "Speculation:", "Caution:" etc.
+
+Content:
+- headline: one line for the week.
+- last_post: early read of the most recent post (3–5 claims).
+- page: 3–6 claims about the state of the page that matter for next week's choice.
+- main_experiment: ONE concrete video for the given slot, in their voice. Its format must be
+  one of the allowed formats for the slot. Fill every field of the experiment template:
+  hypothesis, the one variable changed, what stays the same, evidence (labelled claims),
+  alternative explanations + sample-size caveat, success metric (a rate vs. their own median),
+  review ("d7 early read, d30 verdict"), what each outcome would and would not tell us.
+  Effort must fit their 4–8 h per video budget.
+- backups: exactly 2 alternates for the same week; at least one low_effort (<= 3 h).
+- Ideas must pass the profile: natural humour, nothing generic or cheesy, under 50s, use the
+  characters as loose canon. Don't repeat ideas in idea_history unless building on one.
+- edu_test: one line on the educational test status from the profile.
+- questions_for_you: 0–3 short questions whose answers would improve next week's brief.
+"""
+
+
+def build_request(facts, profile, week_of, slot, also_ok, slot_reason, ideas):
+    allowed = sorted(set().union(*(FORMATS_BY_SLOT[s] for s in [slot, *also_ok])))
+    payload = {
+        "next_week": {"week_of": week_of.isoformat(), "slot": slot, "also_ok": also_ok,
+                      "allowed_formats": allowed, "why_this_slot": slot_reason},
+        "profile": profile, "stats": facts, "idea_history": ideas,
+    }
+    return payload, allowed
+
+
+# ---------------------------------------------------------------------------------------
+# Validation (code, not the model, decides whether a brief is acceptable)
+# ---------------------------------------------------------------------------------------
+
+MONTH_DAY = re.compile(r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d{1,2}\b")
+NUMBER = re.compile(r"(?<![\w.])(\d[\d,]*(?:\.\d+)?)\s*([kK])?")
+
+
+def numbers_in(text):
+    """Numbers as written in a claim, with the rounding tolerance their precision implies.
+    Dates ('Nov 12', '2026-11-12'), 'd7'-style tokens and '/1k' are not data values."""
+    text = MONTH_DAY.sub(" ", text)
+    text = re.sub(r"\b\d{4}-\d{2}-\d{2}\b", " ", text)
+    text = re.sub(r"\b(?:per |/)1k\b", " ", text)
+    out = []
+    for m in NUMBER.finditer(text):
+        raw = m.group(1).replace(",", "")
+        if raw.endswith("."):
+            raw = raw[:-1]
+        decimals = len(raw.split(".")[1]) if "." in raw else 0
+        mult = 1000 if m.group(2) else 1
+        out.append((m.group(0).strip(), float(raw) * mult, 0.5 * 10 ** -decimals * mult))
+    return out
+
+
+def allowed_numbers(facts, cited):
+    """Values a claim citing these posts may mention: the posts' own numbers, every cell
+    baseline (comparing across formats is legitimate, and baselines are real data), and a
+    few rule constants. A post's numbers only count if that post is cited."""
+    posts = {p["id"]: p for p in facts["posts"]}
+    vals = [stats.MIN_N, stats.OUTLIER_X, 1000]
+    for pid in cited:
+        p = posts.get(pid)
+        if not p:
+            continue
+        vals += [x for x in p["metrics"].values() if isinstance(x, (int, float))]
+        vals += list(p["vs_cell_median"].values())
+        vals += [x for x in (p["age_days"], p["length_s"], p["effort_hours"],
+                             p["self_rating_of_10"]) if x is not None]
+    for b in facts["baselines"]:
+        if b["median"] is not None:
+            vals += [b["median"], b["n"]]
+    return vals
+
+
+def check_claim(claim, where, facts, ids, errors):
+    if claim["label"] == "observed" and not claim["cites"]:
+        errors.append(f"{where}: observed claim cites no post: {claim['text']!r}")
+    bad = [c for c in claim["cites"] if c not in ids]
+    if bad:
+        errors.append(f"{where}: unknown post id(s) {bad}; use ids from stats.posts[].id")
+    if CAUSAL.search(claim["text"]):
+        errors.append(f"{where}: causal wording {CAUSAL.search(claim['text']).group(0)!r} — "
+                      "use correlation language (coincided with / associated with)")
+    for m in re.finditer(r"\b\d{4}-\d{2}-\d{2}-[a-z0-9-]+\b", claim["text"]):
+        errors.append(f"{where}: post id {m.group(0)!r} in text; use the post title instead")
+    allowed = allowed_numbers(facts, claim["cites"])
+    for shown, value, tol in numbers_in(claim["text"]):
+        if value.is_integer() and value <= FREE_INTS:
+            continue
+        if not any(abs(value - a) <= tol + 1e-9 for a in allowed):
+            errors.append(f"{where}: number {shown!r} isn't in the data for the cited posts or "
+                          f"their baselines: {claim['text']!r}. Cite the post it comes from, or "
+                          "use the value exactly as given.")
+
+
+LABEL_PREFIX = re.compile(r"^\s*(observed|interpretation|speculation|caution|experiment)\s*:", re.I)
+
+
+def label_prefixes(node, path, errors):
+    """Labels belong in claim.label only; a 'Speculation:' prefix in free text is noise."""
+    if isinstance(node, dict):
+        for k, v in node.items():
+            label_prefixes(v, f"{path}.{k}" if path else k, errors)
+    elif isinstance(node, list):
+        for i, v in enumerate(node):
+            label_prefixes(v, f"{path}[{i}]", errors)
+    elif isinstance(node, str) and LABEL_PREFIX.match(node):
+        errors.append(f"{path}: starts with a label prefix ({LABEL_PREFIX.match(node).group(0)!r}); "
+                      "remove it — labels go only in a claim's label field")
+
+
+def validate(brief, facts, allowed_formats):
+    """Return a list of problems; empty means the brief is accepted."""
+    errors = []
+    label_prefixes(brief, "", errors)
+    ids = {p["id"] for p in facts["posts"]}
+    if brief["last_post"]["post_id"] not in ids:
+        errors.append(f"last_post.post_id {brief['last_post']['post_id']!r} is not a post id")
+    groups = [("last_post", brief["last_post"]["read"]), ("page", brief["page"]),
+              ("main_experiment.evidence", brief["main_experiment"]["evidence"])]
+    for name, claims in groups:
+        for i, cl in enumerate(claims):
+            check_claim(cl, f"{name}[{i}]", facts, ids, errors)
+    if brief["main_experiment"]["format"] not in allowed_formats:
+        errors.append(f"main_experiment.format {brief['main_experiment']['format']!r} not "
+                      f"allowed for this week; use one of {allowed_formats}")
+    if len(brief["backups"]) != 2:
+        errors.append(f"need exactly 2 backups, got {len(brief['backups'])}")
+    if not any(b["low_effort"] and b["est_effort_hours"] <= 3 for b in brief["backups"]):
+        errors.append("at least one backup must be low_effort with est_effort_hours <= 3")
+    for b in brief["backups"]:
+        if b["format"] not in allowed_formats:
+            errors.append(f"backup format {b['format']!r} not allowed; use {allowed_formats}")
+    if not 0 < brief["main_experiment"]["est_effort_hours"] <= 8:
+        errors.append("main_experiment.est_effort_hours must fit the 4–8 h budget (max 8)")
+    return errors
+
+
+# ---------------------------------------------------------------------------------------
+# Model call
+# ---------------------------------------------------------------------------------------
+
+def call_model(payload, facts, allowed_formats, model, api_key):
+    from openai import OpenAI  # imported here so --dry-run/--validate work without a key
+
+    client = OpenAI(api_key=api_key)
+    messages = [{"role": "user", "content": json.dumps(payload, ensure_ascii=False)}]
+    usage = [0, 0]
+    for attempt in range(MAX_RETRIES + 1):
+        resp = client.responses.create(
+            model=model, instructions=INSTRUCTIONS, input=messages,
+            reasoning={"effort": REASONING_EFFORT},
+            text={"format": {"type": "json_schema", "name": "weekly_brief",
+                             "schema": SCHEMA, "strict": True}})
+        usage[0] += resp.usage.input_tokens
+        usage[1] += resp.usage.output_tokens
+        brief = json.loads(resp.output_text)
+        errors = validate(brief, facts, allowed_formats)
+        print(f"attempt {attempt + 1}: {len(errors)} problem(s)", file=sys.stderr)
+        if not errors:
+            return brief, usage, attempt + 1
+        for e in errors:
+            print("  -", e, file=sys.stderr)
+        messages += [{"role": "assistant", "content": resp.output_text},
+                     {"role": "user", "content": "The validator rejected this brief. Fix "
+                      "exactly these problems and return the whole brief again:\n- "
+                      + "\n- ".join(errors)}]
+    sys.exit(f"Brief still invalid after {MAX_RETRIES + 1} attempts; nothing saved.")
+
+
+# ---------------------------------------------------------------------------------------
+# Output
+# ---------------------------------------------------------------------------------------
+
+def render(brief, facts, week_of, slot, also_ok, slot_reason, model, today):
+    names = {p["id"]: f"{p['title']}, {stats.short_date(p['posted'])}" for p in facts["posts"]}
+
+    def claim(cl):
+        src = f" — _{'; '.join(names.get(c, c) for c in cl['cites'])}_" if cl["cites"] else ""
+        return f"- **[{cl['label']}]** {cl['text']}{src}"
+
+    me, lp = brief["main_experiment"], brief["last_post"]
+    slot_txt = slot.upper() + (f" (or {', '.join(also_ok)})" if also_ok else "")
+    L = [f"# Weekly brief — week of {week_of:%b} {week_of.day}", "",
+         f"_{brief['headline']}_", "",
+         f"**Next slot:** {slot_txt} — {slot_reason}.", "",
+         f"## Last post: {names.get(lp['post_id'], lp['post_id'])}", "",
+         *[claim(c) for c in lp["read"]], "",
+         "## State of the page", "", *[claim(c) for c in brief["page"]], "",
+         "## Main experiment", "",
+         f"**{me['idea']}**", "",
+         "| | |", "|---|---|",
+         f"| Format | {me['format']} |", f"| Est. effort | {me['est_effort_hours']:g} h |",
+         f"| Hypothesis | {me['hypothesis']} |", f"| Variable | {me['variable']} |",
+         f"| Keep the same | {'; '.join(me['keep_same'])} |",
+         f"| Alternatives | {me['alternatives']} |",
+         f"| Success metric | {me['success_metric']} |", f"| Review | {me['review']} |",
+         f"| What we learn | {me['what_we_learn']} |", "",
+         "**Evidence**", "", *[claim(c) for c in me["evidence"]], "",
+         "## Backups", ""]
+    for i, b in enumerate(brief["backups"], 1):
+        tag = " · low effort" if b["low_effort"] else ""
+        L.append(f"{i}. **{b['idea']}** ({b['format']}, ~{b['est_effort_hours']:g} h{tag}) — {b['why']}")
+    L += ["", f"**Educational test:** {brief['edu_test']}", ""]
+    if brief["questions_for_you"]:
+        L += ["## Questions for you", "", *[f"- {q}" for q in brief["questions_for_you"]], ""]
+    L += ["---", f"_Generated {today.isoformat()} by `scripts/brief.py` ({model}). Numbers come "
+          "from `scripts/stats.py`; every claim passed the citation and number check._", ""]
+    return "\n".join(L)
+
+
+def render_summary(brief, facts, week_of, slot, also_ok):
+    """Short Telegram version (DESIGN.md §9); step 5 sends it."""
+    titles = {p["id"]: p["title"] for p in facts["posts"]}
+    lp = brief["last_post"]
+    post = next(p for p in facts["posts"] if p["id"] == lp["post_id"])
+    lines = [f"🎷 Week of {week_of:%b} {week_of.day} · Next: {slot.upper()} slot"
+             + (f" (or {', '.join(also_ok)})" if also_ok else ""),
+             f"LAST POST: {titles[lp['post_id']]} · "
+             + ("early read" if post["still_climbing"] else "read") + f" ({post['age_days']}d old)"]
+    lines += [f" • [{c['label']}] {c['text']}" for c in lp["read"][:3]]
+    # Numbered 1 = main, 2–3 = backups: the same numbers the Telegram reply commands use.
+    lines.append(f"\n1 ▸ MAIN EXPERIMENT: {brief['main_experiment']['idea']}")
+    for i, b in enumerate(brief["backups"], 2):
+        lines.append(f"\n{i} ▸ BACKUP" + (" (low effort)" if b["low_effort"] else "") + f": {b['idea']}")
+    lines.append(f"\nEDU TEST ▸ {brief['edu_test']}")
+    lines.append('\nReply: "made 1" · "reject 2: too cheesy" · "park 3" · "help"')
+    return "\n".join(lines)
+
+
+def log_ideas(brief, week_of, slot, brief_path):
+    """Every suggestion is kept (DESIGN.md §6 Idea) so later briefs don't repeat themselves.
+    Replies in step 5 update status by appending, never by editing old lines. The one
+    exception: rerunning the same day's brief replaces that brief's own 'proposed' rows,
+    which nobody has reacted to yet."""
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    if IDEAS.exists():
+        keep = [l for l in IDEAS.read_text().splitlines()
+                if l.strip() and json.loads(l).get("brief") != brief_path]
+        IDEAS.write_text("".join(k + "\n" for k in keep))
+    rows = [{"week_of": week_of.isoformat(), "slot": slot, "kind": "main",
+             "pitch": brief["main_experiment"]["idea"], "format": brief["main_experiment"]["format"]}]
+    rows += [{"week_of": week_of.isoformat(), "slot": slot, "kind": f"backup{i}",
+              "pitch": b["idea"], "format": b["format"]} for i, b in enumerate(brief["backups"], 1)]
+    with IDEAS.open("a") as f:
+        for r in rows:
+            f.write(json.dumps({**r, "status": "proposed", "brief": brief_path,
+                                "created_at": now}, ensure_ascii=False) + "\n")
+
+
+# ---------------------------------------------------------------------------------------
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--dry-run", action="store_true", help="build the request; no API call")
+    ap.add_argument("--validate", metavar="JSON", help="check a saved brief JSON and exit")
+    ap.add_argument("--model", help="override OPENAI_MODEL for this run")
+    args = ap.parse_args()
+
+    if not stats.DB.exists():
+        sys.exit("data/posts.db not found — run scripts/build_db.py first.")
+    conn = sqlite3.connect(stats.DB)
+    conn.row_factory = sqlite3.Row
+    profile = profile_store.load_profile()   # profile.yaml + changes confirmed via Telegram
+    today = datetime.now(TZ).date()
+    facts = build_facts(conn)
+    week_of, slot, also_ok, reason = next_week_slot(conn, profile, today)
+    brief_rel = f"briefs/{today.isoformat()}.md"
+    payload, allowed = build_request(facts, profile, week_of, slot, also_ok, reason,
+                                     recent_ideas(exclude_brief=brief_rel))
+
+    if args.validate:
+        errors = validate(json.loads(Path(args.validate).read_text()), facts, allowed)
+        print("\n".join(f"- {e}" for e in errors) or "valid")
+        sys.exit(1 if errors else 0)
+
+    text = json.dumps(payload, ensure_ascii=False, default=str)
+    print(f"Week of {week_of} · slot {slot} (also ok: {also_ok or '—'}) · {reason}")
+    print(f"Request: {len(facts['posts'])} posts, {len(payload['idea_history'])} past ideas, "
+          f"~{len(text) // 4:,} tokens of data")
+    if args.dry_run:
+        return
+
+    env = load_env(ROOT / ".env")
+    key = env.get("OPENAI_API_KEY")
+    if not key:
+        sys.exit("OPENAI_API_KEY missing from .env")
+    model = args.model or env.get("OPENAI_MODEL") or DEFAULT_MODEL
+    brief, (tin, tout), attempts = call_model(
+        json.loads(text), facts, allowed, model, key)
+
+    BRIEFS.mkdir(exist_ok=True)
+    stem = BRIEFS / today.isoformat()
+    stem.with_suffix(".json").write_text(json.dumps(brief, indent=2, ensure_ascii=False))
+    stem.with_suffix(".md").write_text(render(brief, facts, week_of, slot, also_ok, reason, model, today))
+    Path(f"{stem}.summary.txt").write_text(render_summary(brief, facts, week_of, slot, also_ok))
+    log_ideas(brief, week_of, slot, str(stem.with_suffix(".md").relative_to(ROOT)))
+
+    pin, pout = PRICES.get(model, (0, 0))
+    print(f"Saved {stem.relative_to(ROOT)}.md (+ .json, .summary.txt) after {attempts} attempt(s); "
+          f"{tin:,} in / {tout:,} out tokens ≈ ${(tin * pin + tout * pout) / 1e6:.3f}")
+    print()
+    print(Path(f"{stem}.summary.txt").read_text())
+
+
+if __name__ == "__main__":
+    main()

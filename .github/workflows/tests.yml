@@ -1,0 +1,23 @@
+# Runs the test suite on every push of code (about 1 billed minute on ubuntu-slim).
+# Data-only pushes (the bot's own commits, your fill-in edits) are skipped. The bot's commits
+# use GITHUB_TOKEN, which never triggers workflows anyway.
+name: tests
+
+on:
+  push:
+    paths-ignore: ["data/**", "briefs/**", "reports/**", "*.md"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"   # same as the scheduled jobs; also catches 3.14-only syntax
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q

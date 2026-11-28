@@ -1,0 +1,19 @@
+# Secrets: tokens live in .env locally and in GitHub Actions secrets in CI — never committed.
+.env
+.env.local
+secrets/
+telegram_keys*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# OS / editor
+.DS_Store
+.vscode/
+
+# Derived: rebuilt by scripts/build_db.py from the text files in data/
+data/posts.db
+data/*.db.tmp

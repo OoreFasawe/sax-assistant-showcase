@@ -1,0 +1,87 @@
+# Build step 7: runs the assistant on a schedule (DESIGN.md §3, §13).
+# Every scheduled trigger runs "tick", which does whatever is due and catches up on anything
+# missed (scripts/scheduled.py). GitHub starts scheduled runs best-effort — here ~4 of ~97 a day,
+# often hours late — so the extra crons near the check-in and brief are just more chances.
+name: assistant
+
+on:
+  # Off in this public showcase (no secrets). To run a real instance, uncomment:
+  # schedule:
+  #   # Budget (decided 2026-11-21): plan for ~$8/month of the $12 free compute. On ubuntu-slim
+  #   # ($0.002/min, each run billed as 1 min) that's ~2,950 runs ≈ $5.90 with 15-minute polls.
+  #   # Odd minutes because GitHub delays scheduled runs most at the top of the hour.
+  #   - cron: "7,22,37,52 * * * *"   # every 15 minutes (if GitHub starts them)
+  #   - cron: "20 17 * * *"          # ~9–10am PT
+  #   - cron: "5 6,7 * * 3"          # just after Tue 11pm PT (PDT / PST)
+  #   - cron: "5 3,4 * * 4"          # just after Wed 8pm PT (PDT / PST)
+  workflow_dispatch:         # manual run: Actions → assistant → Run workflow
+    inputs:
+      task:
+        description: Which job to run
+        type: choice
+        options: [tick, poll, daily, checkin, brief, alert-test]   # alert-test fails on purpose
+        default: tick
+
+permissions:
+  contents: write            # to commit the data each run produces
+
+# One run at a time, so two jobs never commit over each other.
+concurrency:
+  group: assistant
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-slim         # 1 vCPU at a third of the 2-core price; our jobs are tiny
+    timeout-minutes: 15
+    env:
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      OPENAI_MODEL: ${{ secrets.OPENAI_MODEL }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Pick the job for this trigger
+        id: pick
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+          INPUT_TASK: ${{ inputs.task }}
+        run: |
+          # Any schedule -> tick; a manual run uses the chosen task (named tasks run immediately).
+          if [ -n "$SCHEDULE" ]; then task=tick; else task="$INPUT_TASK"; fi
+          echo "task=$task" >> "$GITHUB_OUTPUT"
+
+      - name: Run ${{ steps.pick.outputs.task }}
+        run: python scripts/scheduled.py ${{ steps.pick.outputs.task }}
+
+      # Runs even after a failure: messages and pulls already saved must not be lost.
+      - name: Commit data
+        if: always()
+        run: |
+          git config user.name "sax-assistant[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data briefs reports
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+          else
+            git commit -m "assistant: ${{ steps.pick.outputs.task }} $(date -u +%Y-%m-%dT%H:%MZ)"
+            git pull --rebase
+            git push
+          fi
+
+      - name: Tell me on Telegram if anything failed
+        if: failure()
+        run: >
+          python scripts/telegram_bot.py notify
+          "⚠️ The ${{ steps.pick.outputs.task }} job failed.
+          Log: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

@@ -1,0 +1,13 @@
+# Minimal profile for tests (the real profile.yaml changes over time; tests must not).
+schedule:
+  rhythm: [performance, funny]
+  overrides:
+    - {week_of: 2026-11-16, slot: educational, also_ok: [], source: stated}
+educational_test: {status: not_started, started_week: null, posts_done: 0}
+characters:
+  roster:
+    - {name: Reginald, reed: "4", status: established, personality: "Proper British"}
+    - {name: Vibrato, reed: plastic reeds, status: introduced, aliases: [Lusso, Velluto], personality: "Italian"}
+preferences:
+  - {statement: "All videos under 50s", category: constraint, source: stated}
+audience_hypotheses: []

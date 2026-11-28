@@ -1,0 +1,47 @@
+{
+  "_note": "Model output shaped exactly like a real reply-agent response. Its effort '1.5–2' (a range) once made the whole update get dropped.",
+  "actions": [
+    {
+      "type": "post_details",
+      "ig_media_id": "90000000000000027",
+      "idea_number": null,
+      "status": null,
+      "op": null,
+      "fields": [
+        {
+          "name": "short_title",
+          "value": "Wrong key panic"
+        },
+        {
+          "name": "format",
+          "value": "relatable"
+        },
+        {
+          "name": "length_s",
+          "value": "12"
+        },
+        {
+          "name": "ig_follows",
+          "value": "16"
+        },
+        {
+          "name": "ig_follows_date",
+          "value": "2026-11-21"
+        },
+        {
+          "name": "hook",
+          "value": "Band starts in F sharp; me, holding an alto"
+        },
+        {
+          "name": "effort_hours",
+          "value": "1.5–2"
+        },
+        {
+          "name": "notes",
+          "value": "Relatable band moment: someone calls an awkward key mid-gig."
+        }
+      ]
+    }
+  ],
+  "reply": "Got it."
+}
