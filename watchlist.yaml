@@ -1,0 +1,17 @@
+# SAMPLE watchlist for this showcase (the real creator's watchlist is private).
+# Who and what the research step (DESIGN.md §10) watches. Each entry needs a one-line "why":
+# it tells research what to look for. status: active = watched; suggested = proposed;
+# rejected = never suggest again.
+# Rings: core = sax creators · adjacent = musician comedy / music education ·
+#        format = sketch & character comedians, any topic
+
+creators:
+  - {handle: davie504, platform: instagram, ring: adjacent, status: active, added: 2026-11-28,
+     why: "Bass creator whose catchphrases and running jokes became a brand — how recurring bits build recognition"}
+  - {handle: nahresol, platform: instagram, ring: adjacent, status: active, added: 2026-11-28,
+     why: "Style translations (one tune in many styles) — educational and entertaining at once"}
+  - {handle: example_rejected_creator, platform: instagram, ring: core, status: rejected, added: 2026-11-28,
+     why: "Example of a rejected entry: research will never suggest it again"}
+
+hashtags:
+  - {tag: saxophone, status: active, added: 2026-11-28, why: "What's working in sax short-form generally"}

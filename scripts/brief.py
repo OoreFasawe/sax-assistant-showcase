@@ -139,6 +139,22 @@ def recent_ideas(exclude_brief, limit=30):
     return [i for i in ideas if i["brief"] != exclude_brief][-limit:]
 
 
+RESEARCH_DIR = ROOT / "data" / "research"
+RESEARCH_MAX_AGE_DAYS = 8
+
+
+def load_research(today):
+    """The newest research run from the last week, or None (research is optional)."""
+    if not RESEARCH_DIR.exists():
+        return None
+    for path in sorted(RESEARCH_DIR.glob("*.json"), reverse=True):
+        run = json.loads(path.read_text())
+        if (today - date.fromisoformat(run["date"])).days <= RESEARCH_MAX_AGE_DAYS:
+            return run
+        return None
+    return None
+
+
 # ---------------------------------------------------------------------------------------
 # What we ask for
 # ---------------------------------------------------------------------------------------
@@ -154,7 +170,7 @@ def _claim():
 SCHEMA = {
     "type": "object", "additionalProperties": False,
     "required": ["headline", "last_post", "page", "main_experiment", "backups", "edu_test",
-                 "questions_for_you"],
+                 "questions_for_you", "from_research"],
     "properties": {
         "headline": {"type": "string"},
         "last_post": {"type": "object", "additionalProperties": False,
@@ -183,6 +199,12 @@ SCHEMA = {
                            "low_effort": {"type": "boolean"}, "why": {"type": "string"}}}},
         "edu_test": {"type": "string"},
         "questions_for_you": {"type": "array", "items": {"type": "string"}},
+        # Research (step 6): the model only says how a finding applies; code renders what was
+        # seen, the guess, the link and the size, straight from data/research/<date>.json.
+        "from_research": {"type": "array", "items": {
+            "type": "object", "additionalProperties": False,
+            "required": ["finding_id", "application"],
+            "properties": {"finding_id": {"type": "string"}, "application": {"type": "string"}}}},
     },
 }
 
@@ -222,6 +244,11 @@ Content:
   characters as loose canon. Don't repeat ideas in idea_history unless building on one.
 - edu_test: one line on the educational test status from the profile.
 - questions_for_you: 0–3 short questions whose answers would improve next week's brief.
+- from_research: 0–3 picks from stats.research (by id) that are most useful for next week,
+  each with "application": how it could apply to THIS creator, in their voice and profile.
+  Research is about OTHER creators: never use it as evidence about this creator's own page,
+  and use only numbers that appear in that finding. If the finding's creator is far bigger,
+  say so. If stats.research is empty, return [].
 """
 
 
@@ -341,7 +368,27 @@ def validate(brief, facts, allowed_formats):
             errors.append(f"backup format {b['format']!r} not allowed; use {allowed_formats}")
     if not 0 < brief["main_experiment"]["est_effort_hours"] <= 8:
         errors.append("main_experiment.est_effort_hours must fit the 4–8 h budget (max 8)")
+    check_research(brief.get("from_research", []), facts.get("research", []), errors)
     return errors
+
+
+def check_research(picks, findings, errors):
+    """Each pick must name a real finding and use only that finding's numbers."""
+    by_id = {f["id"]: f for f in findings}
+    if len(picks) > 3:
+        errors.append(f"from_research has {len(picks)} items; at most 3")
+    for i, pick in enumerate(picks):
+        f = by_id.get(pick["finding_id"])
+        if f is None:
+            errors.append(f"from_research[{i}]: {pick['finding_id']!r} is not a finding id in stats.research")
+            continue
+        source_text = " ".join(str(f.get(k) or "") for k in ("observation", "guess", "relevance", "creator_size"))
+        allowed = [v for _, v, _ in numbers_in(source_text)]
+        for shown, value, tol in numbers_in(pick["application"]):
+            if value.is_integer() and value <= FREE_INTS:
+                continue
+            if not any(abs(value - a) <= tol + 1e-9 for a in allowed):
+                errors.append(f"from_research[{i}]: number {shown!r} isn't in finding {f['id']}")
 
 
 # ---------------------------------------------------------------------------------------
@@ -380,7 +427,36 @@ def call_model(payload, facts, allowed_formats, model, api_key):
 # Output
 # ---------------------------------------------------------------------------------------
 
-def render(brief, facts, week_of, slot, also_ok, slot_reason, model, today):
+def render_research(picks, research):
+    """'From research' section. What was seen, the guess, the link and the size come straight
+    from the research file; only the 'for you' line was written by the brief model."""
+    if not research:
+        return ["## From research", "", "_No research this week (it didn't run or found nothing usable)._", ""]
+    by_id = {f["id"]: f for f in research.get("findings", [])}
+    L = ["## From research", "",
+         f"_Other creators, found by web search on {research['date']}. Ideas to adapt, not "
+         "evidence about your page. Bigger accounts play by different rules._", ""]
+    for pick in picks:
+        f = by_id.get(pick["finding_id"])
+        if not f:
+            continue
+        who = f"@{f['creator']}" if f.get("creator") else "#" + f.get("ring", "")
+        size = f" · {f['creator_size']}" if f.get("creator_size") else ""
+        L += [f"- **{who}**{size} · [source]({f['url']})",
+              f"  - Seen: {f['observation']}",
+              f"  - Guess: {f['guess']}",
+              f"  - **For you:** {pick['application']}"]
+    if not picks:
+        L.append("_Nothing in this week's research was a strong fit._")
+    sugg = research.get("suggested_creators") or []
+    if sugg:
+        L += ["", "**Creators you might add to the watchlist:**"]
+        L += [f"- @{c['handle']} ({c['platform']}, {c['ring']}{', ' + c['size'] if c.get('size') else ''}) — "
+              f"{c['why']} · [seen here]({c['url']})" for c in sugg]
+    return L + [""]
+
+
+def render(brief, facts, week_of, slot, also_ok, slot_reason, model, today, research=None):
     names = {p["id"]: f"{p['title']}, {stats.short_date(p['posted'])}" for p in facts["posts"]}
 
     def claim(cl):
@@ -410,6 +486,7 @@ def render(brief, facts, week_of, slot, also_ok, slot_reason, model, today):
         tag = " · low effort" if b["low_effort"] else ""
         L.append(f"{i}. **{b['idea']}** ({b['format']}, ~{b['est_effort_hours']:g} h{tag}) — {b['why']}")
     L += ["", f"**Educational test:** {brief['edu_test']}", ""]
+    L += render_research(brief.get("from_research", []), research)
     if brief["questions_for_you"]:
         L += ["## Questions for you", "", *[f"- {q}" for q in brief["questions_for_you"]], ""]
     L += ["---", f"_Generated {today.isoformat()} by `scripts/brief.py` ({model}). Numbers come "
@@ -417,7 +494,7 @@ def render(brief, facts, week_of, slot, also_ok, slot_reason, model, today):
     return "\n".join(L)
 
 
-def render_summary(brief, facts, week_of, slot, also_ok):
+def render_summary(brief, facts, week_of, slot, also_ok, research=None):
     """Short Telegram version (DESIGN.md §9); step 5 sends it."""
     titles = {p["id"]: p["title"] for p in facts["posts"]}
     lp = brief["last_post"]
@@ -432,6 +509,14 @@ def render_summary(brief, facts, week_of, slot, also_ok):
     for i, b in enumerate(brief["backups"], 2):
         lines.append(f"\n{i} ▸ BACKUP" + (" (low effort)" if b["low_effort"] else "") + f": {b['idea']}")
     lines.append(f"\nEDU TEST ▸ {brief['edu_test']}")
+    picks = brief.get("from_research", [])
+    if research and picks:
+        by_id = {f["id"]: f for f in research.get("findings", [])}
+        f = by_id.get(picks[0]["finding_id"])
+        if f:
+            who = f"@{f['creator']}" if f.get("creator") else "research"
+            more = f" (+{len(picks) - 1} more in the full brief)" if len(picks) > 1 else ""
+            lines.append(f"\nFROM RESEARCH ▸ {who}: {picks[0]['application']}{more}")
     lines.append('\nReply: "made 1" · "reject 2: too cheesy" · "park 3" · "help"')
     return "\n".join(lines)
 
@@ -472,6 +557,11 @@ def main():
     profile = profile_store.load_profile()   # profile.yaml + changes confirmed via Telegram
     today = datetime.now(TZ).date()
     facts = build_facts(conn)
+    research = load_research(today)
+    # Only what the model needs; suggestions are rendered by code, not chosen by the model.
+    facts["research"] = [{k: f.get(k) for k in ("id", "creator", "ring", "creator_size",
+                                                 "observation", "guess", "relevance")}
+                         for f in (research or {}).get("findings", [])]
     week_of, slot, also_ok, reason = next_week_slot(conn, profile, today)
     brief_rel = f"briefs/{today.isoformat()}.md"
     payload, allowed = build_request(facts, profile, week_of, slot, also_ok, reason,
@@ -485,6 +575,7 @@ def main():
     text = json.dumps(payload, ensure_ascii=False, default=str)
     print(f"Week of {week_of} · slot {slot} (also ok: {also_ok or '—'}) · {reason}")
     print(f"Request: {len(facts['posts'])} posts, {len(payload['idea_history'])} past ideas, "
+          f"{len(facts['research'])} research findings, "
           f"~{len(text) // 4:,} tokens of data")
     if args.dry_run:
         return
@@ -500,8 +591,8 @@ def main():
     BRIEFS.mkdir(exist_ok=True)
     stem = BRIEFS / today.isoformat()
     stem.with_suffix(".json").write_text(json.dumps(brief, indent=2, ensure_ascii=False))
-    stem.with_suffix(".md").write_text(render(brief, facts, week_of, slot, also_ok, reason, model, today))
-    Path(f"{stem}.summary.txt").write_text(render_summary(brief, facts, week_of, slot, also_ok))
+    stem.with_suffix(".md").write_text(render(brief, facts, week_of, slot, also_ok, reason, model, today, research))
+    Path(f"{stem}.summary.txt").write_text(render_summary(brief, facts, week_of, slot, also_ok, research))
     log_ideas(brief, week_of, slot, str(stem.with_suffix(".md").relative_to(ROOT)))
 
     pin, pout = PRICES.get(model, (0, 0))

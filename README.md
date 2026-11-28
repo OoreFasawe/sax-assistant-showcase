@@ -6,7 +6,7 @@ It's built around one rule: **code computes every number; the LLM only interpret
 
 > **This is a generic public clone of a private repository.** I'm the repo owner and a saxophone content creator, and I use the private version every week for my own Instagram content. It has the same code, but runs on my real metrics, my profile and characters, and my messages to the bot, which is why it stays private. Changes are made there first and copied here.
 >
-> Everything in `data/`, `profile.yaml`, `briefs/` and `reports/` in this repo is **fictional sample data** made by [`tools/make_sample_data.py`](tools/make_sample_data.py), so you can run the whole pipeline yourself. See [Try it](#try-it-with-the-sample-data).
+> Everything in `data/`, `profile.yaml`, `watchlist.yaml`, `briefs/` and `reports/` in this repo is **sample data** (the creator is fictional; the watchlist names a few real public creators only so research has something to find) made by [`tools/make_sample_data.py`](tools/make_sample_data.py), so you can run the whole pipeline yourself. See [Try it](#try-it-with-the-sample-data).
 
 ---
 
@@ -14,6 +14,7 @@ It's built around one rule: **code computes every number; the LLM only interpret
 
 | When (Pacific) | What happens |
 |---|---|
+| Wed, before the brief | **Research:** capped web search over the creator watchlist (`watchlist.yaml`) and hashtags; findings keep what was *seen* separate from the *guess* about why it worked, and only links the search really returned are kept. |
 | Daily, ~9–10am | Pulls Instagram insights. Readings taken 2, 7 and 30 days after posting are saved as fixed-age snapshots. The bot asks about any new post it doesn't recognise yet. |
 | Tue, ~11pm | If nothing has been posted since the last brief, a gentle check-in: "did you post, or running behind?" |
 | **Wed, ~8pm** | **Weekly brief on Telegram:** a read on the last post, the state of the page, one experiment (hypothesis, the one variable changed, success metric, review dates) and two backup ideas, one of them low-effort. |
@@ -74,6 +75,7 @@ scripts/
   ig_first_pull.py   Instagram pull (all posts, or --recent-days N for the daily job)
   build_db.py        rebuilds posts.db from data/; tags d2/d7/d30 snapshots; writes the fill-in sheet
   stats.py           baselines + "state of the page" report (no LLM)
+  research.py        weekly web research over the watchlist (capped, URL-checked)
   brief.py           weekly brief writer + validator
   telegram_bot.py    send brief, check-in, poll replies, commands, alerts
   reply_agent.py     free-form message → checked updates
@@ -81,12 +83,14 @@ scripts/
   scheduled.py       what each scheduled run does; Pacific-time gate
 data/
   raw/               every Instagram pull, as returned by the API
+  research/          each week's research findings (seen / guess / link / size)
   post_labels.csv    format / slot / characters per post
   fill_in.csv        hand-entered data: length, follows, hook, TikTok numbers…
   ideas.jsonl        every idea ever suggested, plus made/rejected/parked
   profile_updates.jsonl, inbox.jsonl, *_state.json   bot-written logs and state
 briefs/              each weekly brief: .md (full), .json (raw), .summary.txt (Telegram)
 reports/             state_of_page.md, regenerated before each brief
+watchlist.yaml       creators and hashtags research watches (sample here)
 profile.yaml         who the creator is: characters, preferences, schedule (hand-edited)
 tools/               make_sample_data.py: the fictional data this showcase ships with
 schema.sql           posts.db schema
@@ -104,7 +108,8 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python scripts/build_db.py            # rebuilds data/posts.db
 .venv/bin/python scripts/stats.py               # -> reports/state_of_page.md
 .venv/bin/python -m pytest -q                   # the test suite
-OPENAI_API_KEY=sk-... .venv/bin/python scripts/brief.py   # optional: a real brief (~$0.04)
+OPENAI_API_KEY=sk-... .venv/bin/python scripts/research.py   # optional: web research (~$0.15)
+OPENAI_API_KEY=sk-... .venv/bin/python scripts/brief.py      # optional: a real brief (~$0.05)
 ```
 A brief generated from the sample data is already in [`briefs/`](briefs/).
 
@@ -142,14 +147,14 @@ For the schedule, add the same keys as GitHub repo secrets (`gh secret set -f .e
 ```bash
 .venv/bin/python -m pytest -q
 ```
-There are 108 tests, running in under a second, with no network calls; file writes go to temporary folders. They cover the brief validator, the reply-agent checks (including a saved model output), the profile log, the Telegram commands, the schedule gate across daylight-saving changes, snapshot tagging, and the statistics rules. They run on every code push via `.github/workflows/tests.yml`.
+There are 127 tests, running in under a second, with no network calls; file writes go to temporary folders. They cover the brief validator, the reply-agent checks (including a saved model output), the research checks, the profile log, the Telegram commands, the schedule gate across daylight-saving changes, snapshot tagging, and the statistics rules. They run on every code push via `.github/workflows/tests.yml`.
 
 ## Status and roadmap
 
 | | |
 |---|---|
-| ✅ | Instagram pull · labels and legacy import · stats report · brief writer · Telegram (commands + reply agent) · scheduling · tests |
-| ⏭ | **Research:** bounded web search plus a watchlist of creators, feeding trends into the brief ([DESIGN.md §10](DESIGN.md)) |
+| ✅ | Instagram pull · labels and legacy import · stats report · brief writer · Telegram (commands + reply agent) · research + watchlist · scheduling · tests |
+| Next | A second research source for Instagram/TikTok numbers (e.g. Virlo or Meta Business Discovery), see [DESIGN.md §10](DESIGN.md) |
 | Later | TikTok API (TikTok numbers are entered by hand for now) · watching videos / retention curves · dashboard |
 
 ## Data and privacy

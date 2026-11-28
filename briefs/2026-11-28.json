@@ -1,32 +1,32 @@
 {
-  "headline": "Keep the performance slot: give the Christmas rehearsal a music-first opening.",
+  "headline": "Give the next performance a small musical question—not a bigger production.",
   "last_post": {
     "post_id": "2026-11-16-vibrato-lesson-gone-wrong",
     "read": [
       {
         "label": "caution",
-        "text": "“Vibrato lesson gone wrong” is still climbing at 5 days old. Treat this as an early read, not a verdict.",
+        "text": "“Vibrato lesson gone wrong” is still climbing. Treat this as an early read, not its settled result.",
         "cites": [
           "2026-11-16-vibrato-lesson-gone-wrong"
         ]
       },
       {
         "label": "observed",
-        "text": "“Vibrato lesson gone wrong” has 29.9 seconds of average watch time on a 34.0-second video, with 88% completion.",
+        "text": "Average watch time is 29.9 seconds on a 34.0-second video, with 88% completion and a 26.9% skip rate.",
         "cites": [
           "2026-11-16-vibrato-lesson-gone-wrong"
         ]
       },
       {
         "label": "observed",
-        "text": "“Vibrato lesson gone wrong” has 2.7 saves and 4.4 shares per 1k reach; follows have not been entered.",
+        "text": "It currently has 4.4 shares and 2.7 saves per 1k reach. Follows have not been entered.",
         "cites": [
           "2026-11-16-vibrato-lesson-gone-wrong"
         ]
       },
       {
-        "label": "caution",
-        "text": "The sketch cell has insufficient data for a baseline. This post cannot yet establish whether solo Vibrato is a better recurring format.",
+        "label": "interpretation",
+        "text": "The watch figures are encouraging for this particular solo-Vibrato performance, but they don't establish that a single character works better than a cast. There is no usable sketch baseline yet.",
         "cites": [
           "2026-11-16-vibrato-lesson-gone-wrong"
         ]
@@ -36,101 +36,119 @@
   "page": [
     {
       "label": "observed",
-      "text": "“Christmas set rehearsal” recorded 5.6 follows per 1k reach, above your current performance median of 3.2, while its 5.6 shares per 1k reach sat below the performance median of 6.1.",
+      "text": "“Christmas set rehearsal” recorded 5.6 follows per 1k reach, above your current-performance median of 3.2. Its 5.6 shares per 1k reach were below the corresponding median of 6.1.",
       "cites": [
         "2026-11-09-christmas-set-rehearsal"
       ]
     },
     {
       "label": "interpretation",
-      "text": "“Christmas set rehearsal” is a useful starting point for another performance: its follow rate offers a reason to revisit the material without turning this slot into another sketch.",
+      "text": "That makes the Christmas performance a useful starting point for another performance—not a reason to abandon the slot for sketches. Its follow rate and share rate tell different stories.",
       "cites": [
         "2026-11-09-christmas-set-rehearsal"
       ]
     },
     {
       "label": "observed",
-      "text": "The reach outlier “Wrong key panic” recorded 3.2 shares per 1k reach, below your relatable median of 4.6. “Every sax player at a jam” recorded 11.4. A reach breakout and a strong sharing rate are different signals here.",
+      "text": "“Every sax player at a jam” recorded 11.4 shares per 1k reach, while “Wrong key panic” recorded 3.2. Relatable premises have not produced uniformly strong share rates.",
       "cites": [
-        "2026-10-16-wrong-key-panic",
-        "2026-07-12-every-sax-player-at-a-jam"
+        "2026-07-12-every-sax-player-at-a-jam",
+        "2026-10-16-wrong-key-panic"
       ]
     },
     {
       "label": "caution",
-      "text": "These are lifetime snapshots with different ages, not matched checkpoints. Hook and seed-comment details are also missing, so the history cannot isolate either as an explanation for performance.",
+      "text": "These are lifetime snapshots of differently aged posts. Use rates rather than totals, and treat comparisons with the next video's scheduled snapshots as directional rather than age-matched.",
       "cites": [
-        "2026-11-09-christmas-set-rehearsal",
-        "2026-10-04-pop-hit-but-jazz"
+        "2026-07-12-every-sax-player-at-a-jam",
+        "2026-10-16-wrong-key-panic",
+        "2026-11-09-christmas-set-rehearsal"
+      ]
+    },
+    {
+      "label": "caution",
+      "text": "The profile marks the educational test as not started, despite the existing “Embouchure in 15 seconds” and “Breathing trick” posts. Those posts do not provide a usable educational baseline or establish that the planned test has begun.",
+      "cites": [
+        "2026-07-28-embouchure-in-15-seconds",
+        "2026-08-25-breathing-trick"
       ]
     }
   ],
   "main_experiment": {
-    "idea": "Make a 44-second performance called “The bit I keep playing after rehearsal”. Build on “Christmas set rehearsal”: use the same tune and arrangement, but open directly on its strongest recognisable sax phrase, then continue naturally to the ending. Put the title quietly on screen; skip dialogue, costumes and a spoken introduction. Plan Wed/Thu, shoot at the weekend and edit that day, then post later.",
+    "idea": "Build on “Christmas set rehearsal” with a fresh 44-second performance of the same passage and arrangement. Open directly on the playing, with the caption: “Can I make this turnaround sound relaxed?” Let the phrase supply the answer; finish on the musical resolution, without a spoken explanation or character cutaway.",
     "format": "performance",
     "est_effort_hours": 5.5,
-    "hypothesis": "Test whether opening on the strongest recognisable phrase coincides with shares per 1k reach above your current performance median.",
-    "variable": "Opening phrase selection: start with the musical payoff rather than the original opening passage. Check the old edit first; if it already does this, choose a genuinely different opening phrase rather than calling an unchanged hook a test.",
+    "hypothesis": "Test whether a specific listening question at the opening is associated with a share rate above your current-performance median.",
+    "variable": "Change only the opening text hook: use a specific musical question rather than introducing another new production device.",
     "keep_same": [
-      "Use the tune and arrangement from “Christmas set rehearsal”.",
-      "Match its framing, recording setup and accompaniment as closely as practical.",
-      "Keep the performance at 44 seconds.",
-      "Keep the caption style and posting routine consistent; do not add a seed-comment experiment."
+      "Reuse the passage and arrangement from “Christmas set rehearsal”.",
+      "Match its 44-second length, framing, sound setup and backing.",
+      "Keep the performance character-free, with no spoken lesson.",
+      "Keep the caption style, posting window and seed-comment approach as close to that reference as practical.",
+      "Ideate Wed/Thu, shoot Sat/Sun, edit that day and publish on a later day."
     ],
     "evidence": [
       {
         "label": "observed",
-        "text": "“Christmas set rehearsal” recorded 5.6 shares and 5.6 follows per 1k reach, with a self-rating of 8.5.",
+        "text": "“Christmas set rehearsal” was a 44.0-second performance with 5.6 shares and 5.6 follows per 1k reach.",
         "cites": [
           "2026-11-09-christmas-set-rehearsal"
         ]
       },
       {
         "label": "observed",
-        "text": "Your current performance median is 6.1 shares per 1k reach; “Christmas set rehearsal” sits below that benchmark.",
+        "text": "Your usable current-performance medians are 6.1 shares and 3.2 follows per 1k reach.",
         "cites": [
           "2026-11-09-christmas-set-rehearsal"
         ]
       },
       {
         "label": "speculation",
-        "text": "An immediately recognisable musical opening might make this arrangement more shareable without needing a character premise.",
-        "cites": [
-          "2026-11-09-christmas-set-rehearsal"
-        ]
+        "text": "A small question about the phrase might give listeners something concrete to listen for without turning the video into a lesson.",
+        "cites": []
       },
       {
         "label": "caution",
-        "text": "The original hook is not recorded, and the performance baseline contains 6 posts. This is a directional creative test, not an isolated comparison.",
+        "text": "The hook field for “Christmas set rehearsal” is empty; that does not confirm its actual opening had no text. Check the original before treating this as a clean hook change. A fresh take and changing seasonal interest remain alternative explanations.",
         "cites": [
           "2026-11-09-christmas-set-rehearsal"
         ]
       }
     ],
-    "alternatives": "Allow for seasonal interest, familiarity with the tune, a different take, audience mix and distribution as alternative explanations. Treat a single new post as directional, never proof of an opening effect.",
-    "success_metric": "Use shares per 1k reach above your own current performance median of 6.1 as the primary success signal. Use follows per 1k reach against 3.2 as a secondary check; do not substitute raw totals.",
-    "review": "d7 early read, d30 verdict. Use the automatically collected snapshots; keep the historical lifetime benchmark provisional rather than treating it as an age-matched control.",
-    "what_we_learn": "If sharing clears the median, shortlist this opening style for another performance test; do not declare the hook proven. If it does not, reconsider the opening without writing off Christmas material. If follows look healthy but sharing does not, retain it as a possible follow-oriented performance approach rather than calling it a sharing win."
+    "alternatives": "Check the original opening before shooting. If it already uses a musical question, choose a genuinely different opening-caption treatment instead. Treat take quality, seasonal interest, audience mix and repeat exposure as competing explanations. Use this single-post comparison for direction, not proof about hooks.",
+    "success_metric": "Use shares per 1k reach as the primary measure: aim above your own current-performance median of 6.1. Use follows per 1k reach against your median of 3.2 as a secondary check, once follows are entered. Keep the lifetime-versus-scheduled-snapshot limitation attached to both comparisons.",
+    "review": "d7 early read, d30 verdict",
+    "what_we_learn": "If shares finish above the median, consider repeating the question-style opening on another performance; do not conclude the hook explains the result. If shares do not clear it, do not rule out performance posts or musical questions. If follows clear their median but shares do not, consider a follow-focused repeat rather than calling it a sharing win."
   },
   "backups": [
     {
-      "idea": "Perform “The phrase that wouldn't leave rehearsal”: a 35-second, single-camera take of a different passage from your Christmas set. Start playing immediately and let the final note be the ending—no sketch setup.",
+      "idea": "Film a 20-second, straight-to-melody take of “Have Yourself a Merry Little Christmas”, using an arrangement already under your fingers. Keep the natural breath and clean ending; skip the sketch and elaborate setup.",
       "format": "performance",
-      "est_effort_hours": 2,
+      "est_effort_hours": 2.0,
       "low_effort": true,
-      "why": "Use this as the stripped-back option: existing repertoire, a fixed camera and no character edits."
+      "why": "Use this as the fallback when the full experiment won't fit. Keep it performance-first and avoid adding a joke just to fill the slot."
     },
     {
-      "idea": "Perform “The harmony I wish was on the chart”: a 40-second sax duet with yourself, keeping the melody clear while the overdub supplies the harmony you want to hear. Use a simple split screen and skip the spoken setup.",
+      "idea": "Play a 35-second lyrical phrase as Vibrato, with the opening caption “Reginald asked for less vibrato.” Begin restrained, then let the final held note become unmistakably yours. Keep the whole video a musical performance, with no dialogue exchange.",
       "format": "performance",
-      "est_effort_hours": 4,
+      "est_effort_hours": 4.0,
       "low_effort": false,
-      "why": "Choose this if you want fresh musical material instead of another Christmas-set excerpt; keep the production focused on the playing."
+      "why": "Use a loose character callback without making another lesson-gone-wrong sketch. Let the musical delivery carry the humour."
     }
   ],
-  "edu_test": "Keep the educational test marked not_started; do not count the historical educational uploads as a started test or replace this performance slot.",
+  "edu_test": "Leave the educational test unstarted for this performance week; clarify whether the earlier educational posts should count before scheduling a formal test.",
   "questions_for_you": [
-    "Does “Christmas set rehearsal” already open on its strongest recognisable phrase?",
-    "Which Christmas-set tune would you actually enjoy revisiting?"
+    "Which turnaround from “Christmas set rehearsal” would you genuinely enjoy revisiting?",
+    "Should the earlier educational posts count toward the planned test, or was that meant to be a fresh series?"
+  ],
+  "from_research": [
+    {
+      "finding_id": "r20261128-1",
+      "application": "Borrow the musical-question premise tentatively from this far bigger creator: “Can I make this turnaround sound relaxed?” Answer it by playing, not with an exaggerated challenge face. Do not use their results as a benchmark for your page."
+    },
+    {
+      "finding_id": "r20261128-2",
+      "application": "Try “Reginald asked for less vibrato” only when the performance earns the callback. Treat the repeated wording from this far bigger creator as an idea prompt, not evidence that a recurring caption will work here."
+    }
   ]
 }

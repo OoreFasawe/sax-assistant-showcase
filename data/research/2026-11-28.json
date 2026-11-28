@@ -1,0 +1,90 @@
+{
+  "date": "2026-11-28",
+  "model": "gpt-6.1-sol",
+  "searches": 4,
+  "sources_consulted": 101,
+  "findings": [
+    {
+      "creator": "davie504",
+      "ring": "adjacent",
+      "url": "https://www.youtube.com/channel/UCgFvT6pUq9HLOvKBYERzXSQ",
+      "observation": "The visible Shorts listing includes “Can I actually play the impossible spinning bass?” with 1.7M views and “Is this the most impossible rhythm challenge?” with 1.1M views. Runtimes are not shown.",
+      "guess": "My guess: a specific musical challenge gives viewers a clear question that the performance can answer.",
+      "creator_size": "~14M subscribers on YouTube",
+      "relevance": "For next week’s performance, put one genuinely awkward sax phrase on screen, then play it within 25–40s; an optional Reginald reaction can be the closing beat.",
+      "id": "r20261128-1",
+      "seen": "2026-11-28"
+    },
+    {
+      "creator": "davie504",
+      "ring": "adjacent",
+      "url": "https://www.youtube.com/channel/UCgFvT6pUq9HLOvKBYERzXSQ",
+      "observation": "The Shorts listing repeats the wording across “He’s been lying to you all” (11M views), “He’s also been lying to you all” (4.6M), and “He’s been lying to you all again” (908K). Publication dates are not displayed.",
+      "guess": "My guess: repeated wording makes separate performances feel like recognisable instalments; these counts alone do not establish that repetition caused their reach.",
+      "creator_size": "~14M subscribers on YouTube",
+      "relevance": "Try a reusable understated caption such as “Reginald asked for less vibrato,” followed by a strong 20–35s performance; use the callback only when it fits.",
+      "id": "r20261128-2",
+      "seen": "2026-11-28"
+    },
+    {
+      "creator": "nahresol",
+      "ring": "adjacent",
+      "url": "https://youtube-drop.com/en/channel/nahresol/",
+      "observation": "The public upload listing shows “This sounds fancier than it is,” dated September 25, 2026, with 46.8K views; “Never gets old!”, October 2, with 53.8K; and “Repeats but not boring,” November 6, with 31K. The page labels its figures as checked November 19.",
+      "guess": "My guess: these titles invite listening through a small musical curiosity rather than requiring the viewer to understand theory first. Only listing metadata was visible, not the performances.",
+      "creator_size": "~836K subscribers on YouTube",
+      "relevance": "Perform one simple sax motif three ways in 30–40s, keeping the melody recognisable; let articulation, rhythm and phrasing supply the contrast instead of a spoken lesson.",
+      "id": "r20261128-3",
+      "seen": "2026-11-28"
+    },
+    {
+      "creator": "nahresol",
+      "ring": "adjacent",
+      "url": "https://youtop.app/en/creator/nahre-sol",
+      "observation": "The upload listing shows “Triad turnarounds,” September 2, 2026, at 0:49; “Triplet shuffles,” September 5, at 0:53; and “Simple repeat pattern,” September 8, at 1:00.",
+      "guess": "My guess: naming one musical ingredient gives a short performance a concrete listening focus. The listing does not show which of these retained viewers best.",
+      "creator_size": "~836K subscribers on YouTube",
+      "relevance": "Build a 35–45s sax performance around one rhythmic or melodic ingredient; preserve your under-50s limit rather than copying the longer examples.",
+      "id": "r20261128-4",
+      "seen": "2026-11-28"
+    },
+    {
+      "creator": "Saxologic",
+      "ring": "core",
+      "url": "https://vidiq.com/youtube-stats/channel/%40saxologic/",
+      "observation": "The page lists “Beautiful Charlie Parker ii-V-I Phrase!” as the November 26, 2026 upload, with 18.54K views in its first seven hours and a 1.65x outlier score. Its runtime is not shown.",
+      "guess": "My guess: a named player and a specific phrase give sax enthusiasts an immediate reason to listen. This is an early-view snapshot, not evidence of lasting performance.",
+      "creator_size": "~224K subscribers on YouTube",
+      "relevance": "Make a performance-first 20–35s clip around one phrase you genuinely enjoy, then work it into a short solo; keep explanation to a caption.",
+      "id": "r20261128-5",
+      "seen": "2026-11-28"
+    },
+    {
+      "creator": "JKS 가로수의 🎷&🎸 음악여행",
+      "ring": "hashtag",
+      "url": "https://ranktube.co.kr/video/OQ1-zpYHLcA",
+      "observation": "The listing for “남진~둥지#색소폰연주#shorts” shows publication on October 23, 2026, a 0:16 runtime, and 482K views with 1,818 likes in its November 16 snapshot. The title identifies Nam Jin’s “Nest” and saxophone performance.",
+      "guess": "My guess: a compact excerpt of a familiar song can be enough to attract an audience without an elaborate premise. This Korean-language example does not establish which songs would connect with your audience.",
+      "creator_size": "~47K subscribers on YouTube",
+      "relevance": "A straightforward 15–20s rendition of a melody your own audience recognises is a viable performance slot; no character or joke needs to be added.",
+      "id": "r20261128-6",
+      "seen": "2026-11-28"
+    }
+  ],
+  "suggested_creators": [
+    {
+      "handle": "Saxologic",
+      "platform": "YouTube",
+      "ring": "core",
+      "why": "His channel description explicitly combines comedic tutorials, saxophone memes and playing. Worth watching for instrument-specific humour that can sit alongside a real performance, rather than replacing it.",
+      "size": null,
+      "url": "https://www.youtube.com/channel/UCBV4BLYh7v_r5fYKh6a6OOg"
+    }
+  ],
+  "dropped": [],
+  "usage": {
+    "input_tokens": 38257,
+    "output_tokens": 2098
+  },
+  "created_at": "2026-11-28T19:58:18+00:00"
+}

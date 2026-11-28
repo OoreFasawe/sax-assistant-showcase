@@ -5,7 +5,7 @@
     python scripts/scheduled.py poll       # read Telegram replies, now
     python scripts/scheduled.py daily      # IG pull (recent posts) -> build -> ask about new posts, now
     python scripts/scheduled.py checkin    # nudge if nothing new was posted, now
-    python scripts/scheduled.py brief      # full pull -> report -> brief -> Telegram, now
+    python scripts/scheduled.py brief      # full pull -> report -> research -> brief -> Telegram, now
     python scripts/scheduled.py alert-test # fails on purpose, to check the Telegram failure alert
 
 Why "tick" catches up instead of running at exact times (learned 2026-11-28): GitHub runs
@@ -80,6 +80,7 @@ STEPS = {
     "brief": [("scripts/ig_first_pull.py",),        # weekly full refresh of every post
               ("scripts/build_db.py",),
               ("scripts/stats.py",),
+              ("scripts/research.py",),             # optional: exits 0 even if it fails
               ("scripts/brief.py",),
               ("scripts/telegram_bot.py", "send-brief")],
 }

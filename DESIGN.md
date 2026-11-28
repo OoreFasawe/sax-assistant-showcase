@@ -197,11 +197,29 @@ Niche rings:
 | Adjacent | musician comedy, music education | transferable concepts |
 | Format | character-sketch comedians (any topic) | structure, pacing, character play |
 
-- v1 sources: LLM web search (capped per run) + `watchlist.yaml` (starts empty; you add creators with a one-line "why").
+- v1 sources: LLM web search (capped per run) + `watchlist.yaml` (creators and hashtags, each with a one-line "why").
+- Built 2026-11-28 (`scripts/research.py`): OpenAI `web_search`, max 12 searches/run (~$0.01 each + page tokens). Code keeps a finding only if its URL is among the search's returned sources; `status: rejected` creators are never re-suggested; research failures never block the brief.
 - Each finding stores: URL, date seen, **visible observation**, **separate guess** about why it worked, creator size if known.
 - Brief flags size/selection bias ("this creator is ~50× your size").
-- Research source is a pluggable interface so an aggregator can be added later (see §11 on terms risk).
+- Research source is a pluggable interface so an aggregator can be added later (see §11 on terms risk). *Status 2026-11-28: v1 has one source (web search) inside `research.py`; adding a second source means feeding its results to the same agent and the same URL/number checks.*
 - Trends are creative input; ideas must pass the profile (humour, characters, dislikes).
+
+### External data sources (evaluated 2026-11-28)
+
+Web search can't see most Instagram pages, so findings about Reels often lack view counts, and
+hashtags like #musicianhumor can't be measured. Options, in order of preference:
+
+| Source | What it adds | Cost | Risk |
+|---|---|---|---|
+| Meta **Business Discovery** (Facebook-Login variant of the IG API) | Other Business/Creator accounts' follower counts and recent posts' like/comment counts | Free | Terms-compliant; needs switching login type (§11) |
+| Meta **Hashtag Search** | Top/recent media for a hashtag (30 hashtags / 7 days) | Free | Needs App Review + business verification |
+| **Virlo** (third-party short-form analytics, API + MCP) | Reels/TikTok views for creators and hashtags; trend digests | Pay-as-you-go from a $10 deposit; ~$0.01–0.05 per lookup, $0.25 per digest (pricing sources disagree; confirm on its developer docs) | Data is almost certainly scraped by the vendor (Meta-terms grey area, low for personal use); vendor dependence; unknown quality for a niche this small |
+
+**Decision:** run a few weeks of web-search-only research first, as the baseline. If findings
+are thin on Instagram, trial Virlo with a $10 deposit as a second source (`VIRLO_API_KEY`):
+its results go to the same agent and the same checks, so numbers and URLs must still come from
+what the source returned. If Virlo fails or is removed, research falls back to web search.
+
 
 ## 11. API usage: polite and within terms
 

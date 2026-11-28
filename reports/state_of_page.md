@@ -1,6 +1,6 @@
 # State of the page
 
-Generated 2026-11-28 18:38 UTC from `data/posts.db` by `scripts/stats.py`. No LLM involved — hand-check before trusting.
+Generated 2026-11-28 19:57 UTC from `data/posts.db` by `scripts/stats.py`. No LLM involved — hand-check before trusting.
 
 ## 1. Data coverage
 
