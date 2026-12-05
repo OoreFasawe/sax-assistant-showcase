@@ -60,9 +60,9 @@ def test_unknown_post_is_dropped():
     assert clean is None and "unknown post" in problems[0]
 
 
-def test_new_post_needs_title_and_format():
+def test_new_post_accepts_partial_details():
     clean, problems = reply_agent.check(action("post_details", {"length_s": "12"}, ig_media_id=NEW_POST), CTX)
-    assert clean is None and "title and a format" in problems[0]
+    assert clean["fields"] == {"length_s": "12"} and not problems
 
 
 def test_bad_format_is_dropped():

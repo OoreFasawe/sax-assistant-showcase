@@ -15,15 +15,17 @@ Rules applied (DESIGN.md §7):
   5. Values > OUTLIER_X x the cell median are excluded from that baseline and listed separately.
   6. Platforms are never pooled (only IG has data so far; TikTok cells appear once entered).
 """
+import json
 import sqlite3
 import statistics
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DB = ROOT / "data" / "posts.db"
 OUT = ROOT / "reports" / "state_of_page.md"
+RAW = ROOT / "data" / "raw"
 
 MIN_N = 5
 OUTLIER_X = 3.0
@@ -81,10 +83,11 @@ def load_lifetime(conn):
         SELECT v.id, v.concept, v.format, v.era, v.length_s, p.id AS pp_id, p.platform,
                p.posted_at, s.source, s.collected_at, s.age_hours, s.reach, s.views, s.saves,
                s.shares, s.follows, s.avg_watch_s, s.skip_rate
-        FROM snapshots s
-        JOIN platform_posts p ON p.id = s.platform_post_id
+        FROM platform_posts p
         JOIN videos v ON v.id = p.video_id
-        WHERE s.kind IN ('lifetime', 'd2', 'd7', 'd30')
+        LEFT JOIN snapshots s ON p.id = s.platform_post_id
+            AND s.kind IN ('lifetime', 'd2', 'd7', 'd30')
+        WHERE p.platform = 'ig' OR s.id IS NOT NULL
         ORDER BY p.posted_at, s.collected_at
     """).fetchall()
     # Ordered by collection time so that, with several API pulls, the newest one wins below.
@@ -177,6 +180,88 @@ def cells(posts):
     return groups
 
 
+def follower_history(raw_dir=None):
+    """[(pulled_at, followers_count)] from every Instagram pull, oldest first. Each pull already
+    records the account's follower count, so this needs no extra API calls."""
+    out = []
+    for path in sorted((raw_dir or RAW).glob("ig_pull_*.json")):
+        d = json.loads(path.read_text())
+        count = (d.get("account") or {}).get("followers_count")
+        if count is not None:
+            out.append((datetime.fromisoformat(d["pulled_at"]), int(count)))
+    return out
+
+
+def follower_change(days, history=None, now=None):
+    """Followers now and the change over the last `days` days, as a dict or None.
+
+    Compares the newest reading with the newest one at least `days` old. If history is
+    shorter than that, compares with the oldest reading and says so (exact_window=False)."""
+    history = history if history is not None else follower_history()
+    if len(history) < 2:
+        return None
+    now_at, now_count = history[-1]
+    cutoff = (now or now_at) - timedelta(days=days)
+    older = [h for h in history if h[0] <= cutoff]
+    since_at, since_count = older[-1] if older else history[0]
+    return {"now": now_count, "change": now_count - since_count, "since": since_at,
+            "exact_window": bool(older), "days": days}
+
+
+SPARK = "▁▂▃▄▅▆▇█"
+
+
+def weekly_gains(history, weeks=12, tolerance=timedelta(hours=36)):
+    """Follower gain per week, oldest first, for up to `weeks` complete weeks ending now.
+
+    A week only counts if there's a reading within `tolerance` of both its ends, so gaps
+    (before the daily job existed, or failed runs) end the series instead of being guessed."""
+    if not history:
+        return []
+
+    def reading_at(t):
+        before = [h for h in history if h[0] <= t]
+        if not before or t - before[-1][0] > tolerance:
+            return None
+        return before[-1][1]
+
+    end = history[-1][0]
+    gains = []
+    for k in range(weeks):
+        e = end - timedelta(days=7 * k)
+        after, start = reading_at(e), reading_at(e - timedelta(days=7))
+        if after is None or start is None:
+            break
+        gains.append(after - start)
+    return gains[::-1]
+
+
+def sparkline(values):
+    """▁▂▃▅▇-style bars scaled between the smallest and largest value; '' for < 2 values."""
+    if len(values) < 2:
+        return ""
+    lo, hi = min(values), max(values)
+    if hi == lo:
+        return SPARK[3] * len(values)
+    return "".join(SPARK[round((v - lo) / (hi - lo) * (len(SPARK) - 1))] for v in values)
+
+
+def follower_line(days=7, history=None, spark=False):
+    """'500 (+21 in the last 7 days)' — or an honest fallback when history is short.
+    With spark=True, adds weekly gains as a sparkline once there are 2+ complete weeks."""
+    history = history if history is not None else follower_history()
+    c = follower_change(days, history)
+    if c is None:
+        return "not enough history yet"
+    window = (f"in the last {days} days" if c["exact_window"]
+              else f"since {c['since']:%b} {c['since'].day} (first reading)")
+    line = f"{c['now']:,} ({c['change']:+,} {window})"
+    gains = weekly_gains(history) if spark else []
+    if len(gains) >= 2:
+        line += f" · {sparkline(gains)} weekly gains, last {len(gains)} weeks ({', '.join(f'{g:+}' for g in gains)})"
+    return line
+
+
 def compute(conn):
     """All numbers behind the report, in one place so the report and the brief writer
     (scripts/brief.py) can never disagree."""
@@ -191,7 +276,7 @@ def compute(conn):
             for p in ps:
                 if p.get(key) is not None and p.get(key) in outs:
                     outliers.append((key_cell, p, key, label))
-    young = [p for p in life if (p.get("age_hours") or 0) < YOUNG_HOURS]
+    young = [p for p in life if p.get("age_hours") is not None and p["age_hours"] < YOUNG_HOURS]
     return {"life": life, "legacy": load_legacy(conn), "groups": groups, "medians": medians,
             "cell_status": cell_status, "outliers": outliers, "young": young}
 
@@ -284,6 +369,14 @@ def report(conn):
     L.append("")
 
     # --- Legacy follows -------------------------------------------------------------
+    L.append("## Followers")
+    L.append("")
+    L.append(f"- Last 7 days: {follower_line(7, spark=True)}")
+    L.append(f"- Last 30 days: {follower_line(30)}")
+    L.append("- Account-level count from each Instagram pull; which post brought them isn't known "
+             "(per-post follows are still entered by hand).")
+    L.append("")
+
     L.append("## 5. Follows from the legacy table")
     L.append("")
     L.append("The API doesn't return follows for Reels, and the legacy table has no reach, so "

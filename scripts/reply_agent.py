@@ -75,7 +75,7 @@ Action types (use only what the message actually says; never invent values):
   format is one of {FORMATS}. tags and characters are ';'-separated. self_rating is out of 10
   (e.g. "7.5/10"). Dates are YYYY-MM-DD; "today" = context.today. If follows are given without
   a date, set ig_follows_date to today. on_tiktok is y or n.
-  For an unlabelled post, give short_title (a few words, like the existing titles) and format.
+  For an unlabelled post, save partial details. Only supply a title or format if given.
 - tiktok: TikTok numbers for one post (identified by its Instagram ig_media_id). fields from:
   {sorted(TT_FIELDS)}. Numbers like "12k" are fine. If no date is given, tt_date = today.
 - idea_status: idea_number (1 = main, 2–3 = backups of the latest brief), status made /
@@ -103,7 +103,9 @@ def read_csv(path):
 
 
 def write_csv(path, rows):
-    fields = list(rows[0].keys())
+    # Union of keys in first-seen order: a newly added column (e.g. video_id) may exist on
+    # only some rows, and DictWriter rejects keys missing from the header.
+    fields = list(dict.fromkeys(k for r in rows for k in r))
     with path.open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader()
@@ -112,7 +114,11 @@ def write_csv(path, rows):
 
 def latest_media():
     pulls = sorted(RAW.glob("ig_pull_*.json"))
-    return json.loads(pulls[-1].read_text()).get("media", []) if pulls else []
+    media = {}
+    for pull in pulls:
+        for post in json.loads(pull.read_text()).get("media", []):
+            media[post["id"]] = post
+    return list(media.values())
 
 
 def unlabelled_posts():
@@ -138,7 +144,7 @@ def context():
     posts = [{"ig_media_id": m["id"], "posted": m["timestamp"][:10], "labelled": False,
               "caption_start": (m.get("caption") or "").split("\n")[0][:120]}
              for m in unlabelled_posts()]
-    for r in sorted(labels, key=lambda r: r["posted_date"], reverse=True)[:12]:
+    for r in sorted(labels, key=lambda r: r["posted_date"], reverse=True):
         posts.append({"ig_media_id": r["ig_media_id"], "posted": r["posted_date"],
                       "labelled": True, "title": r["short_title"], "format": r["format"],
                       "missing": (fill.get(r["ig_media_id"]) or {}).get("missing", "")})
@@ -234,9 +240,6 @@ def _check(action, ctx):
                 drop(k, f"isn't a date ({fields[k]!r})")
         if "on_tiktok" in fields and fields["on_tiktok"].lower() not in ("y", "n"):
             drop("on_tiktok", "must be y or n")
-        if t == "post_details" and action["ig_media_id"] in {p["ig_media_id"] for p in ctx["posts"] if not p["labelled"]}:
-            if not {"short_title", "format"} <= set(fields):
-                return None, ["a new post needs at least a title and a format: " + "; ".join(problems)]
         if not fields:
             return None, problems or ["nothing usable in this update"]
         return {**action, "fields": fields}, problems
@@ -297,7 +300,10 @@ def apply_post_and_tiktok(actions):
         if row is None:
             m = media[a["ig_media_id"]]
             row = {k: "" for k in labels[0]}
-            row.update(ig_media_id=m["id"], posted_date=m["timestamp"][:10], era="current")
+            caption = (m.get("caption") or "").strip().splitlines()
+            row.update(ig_media_id=m["id"], video_id=f"ig-{m['id']}",
+                       posted_date=m["timestamp"][:10], era="current",
+                       format="unclassified", short_title=caption[0][:120] if caption else m["id"])
             labels.insert(0, row)
             by_id[m["id"]] = row
             new_label = True

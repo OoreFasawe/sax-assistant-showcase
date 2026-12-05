@@ -53,6 +53,7 @@ flowchart LR
 | | LLM's job | Code's job |
 |---|---|---|
 | **Weekly brief** (`brief.py`) | Read the computed stats and profile; write the brief in a fixed JSON structure | Reject the brief if an *observed* claim cites no post, any number isn't in the data (within display rounding), the wording implies cause ("led to", "drove"), the idea doesn't fit the slot or the 4–8h budget, and more. Problems go back to the model, up to 2 retries; nothing is saved until it passes. |
+| **Creative loop** (`creative.py`) | Three roles per pitch: a *director* develops three different takes on one audience observation and names the moment a viewer would send to a friend; a *writer* turns the chosen take into a hook (+2 alternatives), opening, second-by-second beats, turn and ending; an *editor* reads only the result and scores clarity, voice, payoff and feasibility 1–10 | Each editor score must quote the treatment word for word. A pitch reaches the brief only at ≥ 9 on all four; execution notes go back to the writer, premise notes to the director; after 2 failed revisions it's shelved (an empty slot beats a weak idea). `calibrate_editor.py` checks the editor's ranking against the creator's own ratings of past posts. |
 | **Free-form replies** (`reply_agent.py`) | Turn a message into proposed updates (post details, TikTok numbers, idea status, profile changes) | Check each field: does the post exist, is the field allowed, does the number or date parse. Bad fields are dropped and reported; data updates are applied; **profile changes wait for the creator's "yes"**. |
 | Everything else | — | Fetching, statistics, scheduling, sending: plain code. |
 
@@ -77,6 +78,8 @@ scripts/
   stats.py           baselines + "state of the page" report (no LLM)
   research.py        weekly web research over the watchlist (capped, URL-checked)
   brief.py           weekly brief writer + validator
+  creative.py        director → writer → editor loop that gates each pitch
+  calibrate_editor.py  scores past posts blind to check the editor against the creator's taste
   telegram_bot.py    send brief, check-in, poll replies, commands, alerts
   reply_agent.py     free-form message → checked updates
   profile_store.py   profile.yaml + confirmed changes, merged at load time

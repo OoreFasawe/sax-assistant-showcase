@@ -189,3 +189,64 @@ def test_per_1k_unknown_is_not_zero():
 ])
 def test_ratio(v, med, hib, shown):
     assert stats.ratio(v, med, hib) == shown
+
+
+# --- followers --------------------------------------------------------------------------
+
+def _h(*pairs):
+    return [(datetime.fromisoformat(t).replace(tzinfo=timezone.utc), n) for t, n in pairs]
+
+
+def test_follower_change_over_seven_days():
+    h = _h(("2026-11-20T18:00", 470), ("2026-11-21T18:00", 479), ("2026-11-28T18:35", 500))
+    c = stats.follower_change(7, h)
+    assert (c["now"], c["change"], c["exact_window"]) == (500, 21, True)
+    assert stats.follower_line(7, h) == "500 (+21 in the last 7 days)"
+
+
+def test_short_history_says_since_first_reading():
+    h = _h(("2026-11-07T20:39", 438), ("2026-11-28T18:35", 500))
+    assert stats.follower_line(30, h) == "500 (+62 since Nov 7 (first reading))"
+
+
+def test_losses_and_no_history():
+    assert stats.follower_line(7, _h(("2026-11-20T00:00", 510), ("2026-11-28T00:00", 500))) == "500 (-10 in the last 7 days)"
+    assert stats.follower_line(7, _h(("2026-11-28T00:00", 500))) == "not enough history yet"
+
+
+def test_follower_history_reads_pulls(tmp_path):
+    for name, at, n in [("ig_pull_20261121T180000Z.json", "2026-11-21T18:00:00+00:00", 479),
+                        ("ig_pull_20261128T180000Z.json", "2026-11-28T18:00:00+00:00", 500),
+                        ("ig_pull_20261129T180000Z.json", "2026-11-29T18:00:00+00:00", None)]:
+        (tmp_path / name).write_text(json.dumps({"pulled_at": at, "account": {"followers_count": n}}))
+    assert [n for _, n in stats.follower_history(tmp_path)] == [479, 500]
+
+
+def _daily(start, counts):
+    t0 = datetime.fromisoformat(start).replace(tzinfo=timezone.utc)
+    from datetime import timedelta as td
+    return [(t0 + td(days=i), n) for i, n in enumerate(counts)]
+
+
+def test_weekly_gains_from_daily_readings():
+    # 22 daily readings: +1/day for a week, then +3/day, then +2/day
+    counts = [400 + i for i in range(8)] + [407 + 3 * i for i in range(1, 8)] + [428 + 2 * i for i in range(1, 8)]
+    assert stats.weekly_gains(_daily("2026-11-07T18:00", counts)) == [7, 21, 14]
+
+
+def test_weekly_gains_stop_at_gaps():
+    h = _daily("2026-11-21T18:00", [479 + i for i in range(8)])            # one full daily week
+    h = [(h[0][0].replace(day=7), 438)] + h                                 # plus an isolated early reading
+    assert stats.weekly_gains(h) == [7]                                     # the gap isn't guessed
+
+
+@pytest.mark.parametrize("values, bars", [
+    ([7, 21, 14], "▁█▅"), ([5, 5], "▄▄"), ([3], ""), ([-10, 0, 10], "▁▅█")])
+def test_sparkline(values, bars):
+    assert stats.sparkline(values) == bars
+
+
+def test_follower_line_with_sparkline():
+    counts = [400 + i for i in range(8)] + [407 + 3 * i for i in range(1, 8)]
+    line = stats.follower_line(7, _daily("2026-11-07T18:00", counts), spark=True)
+    assert line == "428 (+21 in the last 7 days) · ▁█ weekly gains, last 2 weeks (+7, +21)"

@@ -20,6 +20,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import creative
 import profile_store
 
 import stats
@@ -102,9 +103,19 @@ def build_facts(conn):
         "rules": {"min_n_for_baseline": stats.MIN_N, "outlier_multiple": stats.OUTLIER_X,
                   "snapshot_kind": "IG lifetime (ages differ; compare rates, not counts)",
                   "note": "No d7/d30 snapshots exist yet; the system will collect them "
-                          "automatically (don't ask the creator to). Follows are entered by hand."},
-        "posts": posts, "baselines": baselines,
+                          "automatically (don't ask the creator to). Follows are entered by hand.",
+                  "unclassified": "format 'unclassified' means the creator hasn't labelled the post "
+                                  "yet. Don't guess its format or compare it to a format baseline."},
+        "posts": posts, "baselines": baselines, "latest_ig_post_id": latest_ig_post_id(conn),
     }
+
+
+def latest_ig_post_id(conn):
+    """The newest Instagram post, labelled or not: the brief must cover it even if the creator
+    never answered the Telegram question about it."""
+    row = conn.execute("SELECT video_id FROM platform_posts WHERE platform = 'ig' "
+                       "ORDER BY posted_at DESC, platform_media_id DESC LIMIT 1").fetchone()
+    return row[0] if row else None
 
 
 def next_week_slot(conn, profile, today):
@@ -136,7 +147,9 @@ def recent_ideas(exclude_brief, limit=30):
         idea = by_key.get((st["brief"], st["kind"]))
         if idea:
             idea["status"], idea["reason"] = st["status"], st.get("reason")
-    return [i for i in ideas if i["brief"] != exclude_brief][-limit:]
+    # Treatments stay in the log for calibration but are too long to resend every week.
+    return [{k: v for k, v in i.items() if k != "treatment"}
+            for i in ideas if i["brief"] != exclude_brief][-limit:]
 
 
 RESEARCH_DIR = ROOT / "data" / "research"
@@ -231,7 +244,9 @@ Hard rules (a validator rejects the brief if you break them):
 
 Content:
 - headline: one line for the week.
-- last_post: early read of the most recent post (3–5 claims).
+- last_post: post_id must be stats.latest_ig_post_id. Give an early read (3–5 claims). If its
+  format is 'unclassified' or metrics are missing, say what is known and leave the
+  interpretation open; never read silence about a post as a judgement of it.
 - page: 3–6 claims about the state of the page that matter for next week's choice.
 - main_experiment: ONE concrete video for the given slot, in their voice. Its format must be
   one of the allowed formats for the slot. Fill every field of the experiment template:
@@ -351,6 +366,8 @@ def validate(brief, facts, allowed_formats):
     ids = {p["id"] for p in facts["posts"]}
     if brief["last_post"]["post_id"] not in ids:
         errors.append(f"last_post.post_id {brief['last_post']['post_id']!r} is not a post id")
+    elif facts.get("latest_ig_post_id") and brief["last_post"]["post_id"] != facts["latest_ig_post_id"]:
+        errors.append(f"last_post must cover the latest Instagram post {facts['latest_ig_post_id']}")
     groups = [("last_post", brief["last_post"]["read"]), ("page", brief["page"]),
               ("main_experiment.evidence", brief["main_experiment"]["evidence"])]
     for name, claims in groups:
@@ -423,6 +440,26 @@ def call_model(payload, facts, allowed_formats, model, api_key):
     sys.exit(f"Brief still invalid after {MAX_RETRIES + 1} attempts; nothing saved.")
 
 
+def run_creative(brief, facts, profile, ideas, slot, allowed, model, api_key, usage):
+    """Each analyst pitch goes through creative.develop. A failure in one pitch's loop (API
+    error, a role that can't produce valid output) leaves that pitch marked 'unreviewed'
+    rather than blocking the whole brief."""
+    from openai import OpenAI
+
+    ask = creative.make_asker(OpenAI(api_key=api_key), model, usage)
+    context = {"profile": profile, "taste": creative.taste_context(facts, ideas)}
+    out = {}
+    for seed in creative.seeds_from_brief(brief, slot, allowed):
+        print(f"creative loop: {seed['kind']}", file=sys.stderr)
+        try:
+            out[seed["kind"]] = creative.develop(seed, context, ask,
+                                                 log=lambda m: print(m, file=sys.stderr))
+        except Exception as e:   # noqa: BLE001 — any failure degrades to the raw pitch
+            print(f"  {seed['kind']} not reviewed: {e}", file=sys.stderr)
+            out[seed["kind"]] = {"status": "unreviewed", "error": str(e)[:200]}
+    return out
+
+
 # ---------------------------------------------------------------------------------------
 # Output
 # ---------------------------------------------------------------------------------------
@@ -456,6 +493,47 @@ def render_research(picks, research):
     return L + [""]
 
 
+def scoreline(review):
+    by = {s["dimension"]: s["score"] for s in review["scores"]}
+    return " · ".join(f"{d} {by[d]}" for d in creative.DIMENSIONS)
+
+
+def render_pitch(result, analyst_pitch, heading_level="###"):
+    """One pitch after the creative loop: the treatment and the editor's scorecard if it
+    passed; if shelved, why, so the empty slot is explained rather than silent."""
+    if result is None:
+        return [f"**{analyst_pitch}**", ""]
+    if result["status"] == "unreviewed":
+        return [f"**{analyst_pitch}**", "",
+                f"_Not reviewed by the editor ({result['error']}); this is the analyst's raw pitch._", ""]
+    t, take, review = result["treatment"], result["take"], result["review"]
+    rounds = len(result["rounds"])
+    if result["status"] == "shelved":
+        L = [f"_Shelved: no version reached {creative.PASS_SCORE}/10 on every dimension after "
+             f"{rounds - 1} revision(s). Last try: “{t['logline']}” ({scoreline(review)})._", ""]
+        L += [f"- {s['dimension']} {s['score']}: {s['to_raise']}"
+              for s in review["scores"] if s["score"] < creative.PASS_SCORE]
+        return L + [""]
+    L = [f"**{t['logline']}**", "",
+         f"_Built on:_ {result['direction']['observation']}", "",
+         f"_The moment to send a friend:_ {take['share_moment']}", "",
+         f"{heading_level} Treatment ({t['format']}, {t['length_s']}s, ~{t['est_effort_hours']:g} h)", "",
+         f"**Hook:** {t['hook']}", "",
+         "_Other hooks to try:_ " + " · ".join(f"“{h}”" for h in t["hook_alternatives"]), "",
+         f"**Opening:** {t['opening']}", "",
+         "| s | See | Hear |", "|---|---|---|",
+         *[f"| {b['at_s']} | {b['see']} | {b['hear']} |" for b in t["beats"]], "",
+         f"**Turn:** {t['turn']}", "", f"**Ending:** {t['ending']}", ""]
+    if t["on_screen_text"]:
+        L += [f"**On screen:** {t['on_screen_text']}", ""]
+    L += [f"**Caption:** {t['post_caption']}", "", f"**Shoot notes:** {t['shoot_notes']}", "",
+          f"{heading_level} Editor's scorecard (passed after {rounds} read(s))", "",
+          "| Dimension | Score | On the page | Why | To raise / protect |", "|---|---|---|---|---|",
+          *[f"| {s['dimension']} | {s['score']}/10 | “{s['evidence']}” | {s['reason']} | {s['to_raise']} |"
+            for s in review["scores"]], ""]
+    return L
+
+
 def render(brief, facts, week_of, slot, also_ok, slot_reason, model, today, research=None):
     names = {p["id"]: f"{p['title']}, {stats.short_date(p['posted'])}" for p in facts["posts"]}
 
@@ -464,15 +542,18 @@ def render(brief, facts, week_of, slot, also_ok, slot_reason, model, today, rese
         return f"- **[{cl['label']}]** {cl['text']}{src}"
 
     me, lp = brief["main_experiment"], brief["last_post"]
+    cr = brief.get("creative") or {}
     slot_txt = slot.upper() + (f" (or {', '.join(also_ok)})" if also_ok else "")
     L = [f"# Weekly brief — week of {week_of:%b} {week_of.day}", "",
          f"_{brief['headline']}_", "",
+         f"**Followers:** {stats.follower_line(7, spark=True)}", "",
          f"**Next slot:** {slot_txt} — {slot_reason}.", "",
          f"## Last post: {names.get(lp['post_id'], lp['post_id'])}", "",
          *[claim(c) for c in lp["read"]], "",
          "## State of the page", "", *[claim(c) for c in brief["page"]], "",
          "## Main experiment", "",
-         f"**{me['idea']}**", "",
+         *render_pitch(cr.get("main"), me["idea"]),
+         "### What it tests", "",
          "| | |", "|---|---|",
          f"| Format | {me['format']} |", f"| Est. effort | {me['est_effort_hours']:g} h |",
          f"| Hypothesis | {me['hypothesis']} |", f"| Variable | {me['variable']} |",
@@ -484,7 +565,11 @@ def render(brief, facts, week_of, slot, also_ok, slot_reason, model, today, rese
          "## Backups", ""]
     for i, b in enumerate(brief["backups"], 1):
         tag = " · low effort" if b["low_effort"] else ""
-        L.append(f"{i}. **{b['idea']}** ({b['format']}, ~{b['est_effort_hours']:g} h{tag}) — {b['why']}")
+        result = cr.get(f"backup{i}")
+        if result is None:   # brief made without the creative loop (--no-creative, old briefs)
+            L.append(f"{i}. **{b['idea']}** ({b['format']}, ~{b['est_effort_hours']:g} h{tag}) — {b['why']}")
+            continue
+        L += [f"### Backup {i}{tag}", "", *render_pitch(result, b["idea"], "####")]
     L += ["", f"**Educational test:** {brief['edu_test']}", ""]
     L += render_research(brief.get("from_research", []), research)
     if brief["questions_for_you"]:
@@ -494,6 +579,24 @@ def render(brief, facts, week_of, slot, also_ok, slot_reason, model, today, rese
     return "\n".join(L)
 
 
+def summary_pitch(result, analyst_pitch, full=False):
+    """Telegram text for one pitch. The main one gets its opening/turn/ending so the vision
+    is visible without opening the full brief."""
+    if result is None:
+        return analyst_pitch
+    if result["status"] == "unreviewed":
+        return f"{analyst_pitch} (not reviewed by the editor)"
+    t = result["treatment"]
+    if result["status"] == "shelved":
+        return (f"shelved — nothing reached {creative.PASS_SCORE}/10 everywhere "
+                f"(last try: {scoreline(result['review'])}). Details in the full brief.")
+    out = f"{t['logline']}\n   🪝 Hook: {t['hook']}\n   ✉️ {result['take']['share_moment']}"
+    if full:
+        out += ("\n   Other hooks: " + " · ".join(t["hook_alternatives"])
+                + f"\n   Opening: {t['opening']}\n   Turn: {t['turn']}\n   Ending: {t['ending']}")
+    return out + f"\n   Editor: {scoreline(result['review'])}"
+
+
 def render_summary(brief, facts, week_of, slot, also_ok, research=None):
     """Short Telegram version (DESIGN.md §9); step 5 sends it."""
     titles = {p["id"]: p["title"] for p in facts["posts"]}
@@ -501,13 +604,16 @@ def render_summary(brief, facts, week_of, slot, also_ok, research=None):
     post = next(p for p in facts["posts"] if p["id"] == lp["post_id"])
     lines = [f"🎷 Week of {week_of:%b} {week_of.day} · Next: {slot.upper()} slot"
              + (f" (or {', '.join(also_ok)})" if also_ok else ""),
+             f"FOLLOWERS ▸ {stats.follower_line(7, spark=True)}",
              f"LAST POST: {titles[lp['post_id']]} · "
-             + ("early read" if post["still_climbing"] else "read") + f" ({post['age_days']}d old)"]
+             + ("early read" if post["still_climbing"] else "read") + (f" ({post['age_days']}d old)" if post["age_days"] is not None else "")]
     lines += [f" • [{c['label']}] {c['text']}" for c in lp["read"][:3]]
     # Numbered 1 = main, 2–3 = backups: the same numbers the Telegram reply commands use.
-    lines.append(f"\n1 ▸ MAIN EXPERIMENT: {brief['main_experiment']['idea']}")
+    cr = brief.get("creative") or {}
+    lines.append("\n1 ▸ MAIN EXPERIMENT: " + summary_pitch(cr.get("main"), brief["main_experiment"]["idea"], full=True))
     for i, b in enumerate(brief["backups"], 2):
-        lines.append(f"\n{i} ▸ BACKUP" + (" (low effort)" if b["low_effort"] else "") + f": {b['idea']}")
+        lines.append(f"\n{i} ▸ BACKUP" + (" (low effort)" if b["low_effort"] else "") + ": "
+                     + summary_pitch(cr.get(f"backup{i - 1}"), b["idea"]))
     lines.append(f"\nEDU TEST ▸ {brief['edu_test']}")
     picks = brief.get("from_research", [])
     if research and picks:
@@ -535,10 +641,22 @@ def log_ideas(brief, week_of, slot, brief_path):
              "pitch": brief["main_experiment"]["idea"], "format": brief["main_experiment"]["format"]}]
     rows += [{"week_of": week_of.isoformat(), "slot": slot, "kind": f"backup{i}",
               "pitch": b["idea"], "format": b["format"]} for i, b in enumerate(brief["backups"], 1)]
+    cr = brief.get("creative") or {}
     with IDEAS.open("a") as f:
         for r in rows:
-            f.write(json.dumps({**r, "status": "proposed", "brief": brief_path,
-                                "created_at": now}, ensure_ascii=False) + "\n")
+            r = {**r, "status": "proposed"}
+            result = cr.get(r["kind"])
+            if result and result["status"] != "unreviewed":
+                # Keep the editor's scores next to the idea: comparing them later with your
+                # made/reject replies (and audience numbers) is how the editor gets calibrated.
+                t = result["treatment"]
+                r.update(pitch=t["logline"], format=t["format"], treatment=t,
+                         editor_scores={s["dimension"]: s["score"] for s in result["review"]["scores"]},
+                         editor_rounds=len(result["rounds"]))
+                if result["status"] == "shelved":
+                    r["status"] = "shelved"
+            f.write(json.dumps({**r, "brief": brief_path, "created_at": now},
+                               ensure_ascii=False) + "\n")
 
 
 # ---------------------------------------------------------------------------------------
@@ -548,6 +666,8 @@ def main():
     ap.add_argument("--dry-run", action="store_true", help="build the request; no API call")
     ap.add_argument("--validate", metavar="JSON", help="check a saved brief JSON and exit")
     ap.add_argument("--model", help="override OPENAI_MODEL for this run")
+    ap.add_argument("--no-creative", action="store_true",
+                    help="skip the director/writer/editor loop (analyst pitches only)")
     args = ap.parse_args()
 
     if not stats.DB.exists():
@@ -587,6 +707,11 @@ def main():
     model = args.model or env.get("OPENAI_MODEL") or DEFAULT_MODEL
     brief, (tin, tout), attempts = call_model(
         json.loads(text), facts, allowed, model, key)
+    if not args.no_creative:
+        usage = [0, 0]
+        brief["creative"] = run_creative(brief, facts, profile, payload["idea_history"],
+                                         slot, allowed, model, key, usage)
+        tin, tout = tin + usage[0], tout + usage[1]
 
     BRIEFS.mkdir(exist_ok=True)
     stem = BRIEFS / today.isoformat()

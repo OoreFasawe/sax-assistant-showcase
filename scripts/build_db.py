@@ -157,11 +157,16 @@ def build(conn, labels, pulls, legacy, fill):
         for m in d.get("media", []):
             latest_media[m["id"]] = m
 
+    labels = list(labels)
     labelled = {r["ig_media_id"] for r in labels}
     for mid, m in latest_media.items():
-        if mid not in labelled:
-            warn(f"post {m.get('timestamp', '')[:10]} {m.get('permalink')} has no labels yet; "
-                 f"add a row to post_labels.csv")
+        if mid in labelled:
+            continue
+        caption = (m.get("caption") or "").strip().splitlines()
+        labels.append(dict(ig_media_id=mid, posted_date=m["timestamp"][:10],
+                           short_title=caption[0][:120] if caption else f"Instagram post {mid}",
+                           format="unclassified", slot="", era="current", tags="", characters="",
+                           notes="", legacy_title="", match_confidence=""))
 
     ig_post_ids = {}   # ig media id -> platform_posts.id
     video_ids = {}     # ig media id -> videos.id
@@ -177,6 +182,8 @@ def build(conn, labels, pulls, legacy, fill):
         where = f"fill_in.csv {row['posted_date']} {row['short_title']}"
 
         video_id = f"{row['posted_date']}-{slugify(row['short_title'])}"
+        if mid not in labelled or row.get("video_id"):
+            video_id = row.get("video_id") or f"ig-{mid}"
         video_ids[mid] = video_id
         caption = (api or {}).get("caption")
         length, _ = parse_number(manual.get("length_s"), where + " length_s")
@@ -234,6 +241,7 @@ def build(conn, labels, pulls, legacy, fill):
             warn(f"legacy row {title!r} isn't matched to any post")
 
     insert_api_snapshots(conn, pulls, ig_post_ids)
+    return labels
 
 
 def insert_api_snapshots(conn, pulls, ig_post_ids):
@@ -332,7 +340,7 @@ def known_follows(conn, mid):
 
 
 def write_fill_in(conn, labels, fill):
-    rows, missing_counts = [], {f: 0 for f in PRIORITY_FIELDS + ["tiktok_numbers"]}
+    rows, missing_counts = [], {f: 0 for f in ["format"] + PRIORITY_FIELDS + ["tiktok_numbers"]}
     permalinks = dict(conn.execute(
         "SELECT platform_media_id, permalink FROM platform_posts WHERE platform = 'ig'").fetchall())
 
@@ -343,7 +351,8 @@ def write_fill_in(conn, labels, fill):
         row.update(ig_media_id=mid, posted_date=label["posted_date"],
                    short_title=label["short_title"], permalink=permalinks.get(mid) or "")
 
-        missing = []
+        # A post nobody has described yet still gets a row; its format stays open until you say.
+        missing = ["format"] if label["format"] == "unclassified" else []
         for field in PRIORITY_FIELDS:
             if field == "ig_follows":
                 if not row["ig_follows"].strip() and not known_follows(conn, mid):
@@ -380,7 +389,7 @@ def main():
     tmp.unlink(missing_ok=True)
     conn = sqlite3.connect(tmp)
     try:
-        build(conn, labels, pulls, legacy, fill)
+        labels = build(conn, labels, pulls, legacy, fill)
         conn.commit()
         missing = write_fill_in(conn, labels, fill)
         counts = {t: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
