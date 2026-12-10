@@ -76,7 +76,9 @@ jobs:
             echo "Nothing changed."
           else
             git commit -m "assistant: ${{ steps.pick.outputs.task }} $(date -u +%Y-%m-%dT%H:%MZ)"
-            git pull --rebase
+            # On a clash, this run's version of a file wins (-X theirs = the commit being
+            # replayed): clashes come from a cancelled run that already committed the same files.
+            git pull --rebase -X theirs
             git push
           fi
 
