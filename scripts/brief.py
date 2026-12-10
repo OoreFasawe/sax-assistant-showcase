@@ -446,18 +446,30 @@ def run_creative(brief, facts, profile, ideas, slot, allowed, model, api_key, us
     rather than blocking the whole brief."""
     from openai import OpenAI
 
-    ask = creative.make_asker(OpenAI(api_key=api_key), model, usage)
+    from concurrent.futures import ThreadPoolExecutor
+
+    client = OpenAI(api_key=api_key)
     context = {"profile": profile, "taste": creative.taste_context(facts, ideas)}
-    out = {}
-    for seed in creative.seeds_from_brief(brief, slot, allowed):
-        print(f"creative loop: {seed['kind']}", file=sys.stderr)
+    seeds = creative.seeds_from_brief(brief, slot, allowed)
+    counters = [[0, 0] for _ in seeds]   # one per thread, summed after, so no shared counter
+
+    def one(i):
+        seed = seeds[i]
         try:
-            out[seed["kind"]] = creative.develop(seed, context, ask,
-                                                 log=lambda m: print(m, file=sys.stderr))
+            return creative.develop(seed, context, creative.make_asker(client, model, counters[i]),
+                                    log=lambda m: print(m, file=sys.stderr, flush=True))
         except Exception as e:   # noqa: BLE001 — any failure degrades to the raw pitch
             print(f"  {seed['kind']} not reviewed: {e}", file=sys.stderr)
-            out[seed["kind"]] = {"status": "unreviewed", "error": str(e)[:200]}
-    return out
+            return {"status": "unreviewed", "error": str(e)[:200]}
+
+    # The three pitches are independent; developing them in parallel keeps the brief job
+    # well inside the workflow's time limit.
+    with ThreadPoolExecutor(max_workers=len(seeds)) as pool:
+        results = list(pool.map(one, range(len(seeds))))
+    for c in counters:
+        usage[0] += c[0]
+        usage[1] += c[1]
+    return {seed["kind"]: r for seed, r in zip(seeds, results)}
 
 
 # ---------------------------------------------------------------------------------------

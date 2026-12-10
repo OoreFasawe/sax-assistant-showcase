@@ -33,7 +33,8 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-slim         # 1 vCPU at a third of the 2-core price; our jobs are tiny
-    timeout-minutes: 15
+    # The brief's creative loop makes up to ~27 model calls; 15 min was too short.
+    timeout-minutes: 45
     env:
       IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
       IG_USER_ID: ${{ secrets.IG_USER_ID }}

@@ -101,3 +101,73 @@ def test_no_drops_pending_profile_change(bot, profile_tmp):
         {"op": "add_preference", "fields": {"statement": "x"}}]}}
     assert "Dropped" in bot.handle("no", state)
     assert not profile_tmp.UPDATES.exists()
+
+
+# --- network blips while polling ------------------------------------------------------------
+
+class _Resp:
+    def __init__(self, body):
+        self.body = body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def read(self, *a):
+        return json.dumps(self.body).encode()
+
+
+@pytest.fixture
+def poll_env(tmp_path, monkeypatch):
+    import telegram_bot
+    monkeypatch.setattr(telegram_bot, "STATE", tmp_path / "state.json")
+    monkeypatch.setattr(telegram_bot, "config", lambda: ("token", "1"))
+    monkeypatch.setattr(telegram_bot.time, "sleep", lambda s: None)
+    return telegram_bot
+
+
+def test_poll_retries_a_blip(poll_env, monkeypatch, capsys):
+    calls = []
+
+    def urlopen(req, timeout):
+        calls.append(1)
+        if len(calls) < 3:
+            raise poll_env.urllib.error.URLError(OSError(101, "Network is unreachable"))
+        return _Resp({"ok": True, "result": []})
+    monkeypatch.setattr(poll_env.urllib.request, "urlopen", urlopen)
+    poll_env.cmd_poll()
+    assert len(calls) == 3 and "Handled 0" in capsys.readouterr().out
+
+
+def test_short_outage_passes_quietly_long_one_fails(poll_env, monkeypatch):
+    def down(req, timeout):
+        raise TimeoutError("The read operation timed out")
+    monkeypatch.setattr(poll_env.urllib.request, "urlopen", down)
+    poll_env.cmd_poll()                      # first failure: no exception, outage start recorded
+    state = json.loads(poll_env.STATE.read_text())
+    assert "poll_unreachable_since" in state
+    state["poll_unreachable_since"] = "2000-01-01T00:00:00+00:00"
+    poll_env.STATE.write_text(json.dumps(state))
+    with pytest.raises(poll_env.TelegramError, match="unreachable"):
+        poll_env.cmd_poll()
+
+
+def test_recovery_clears_the_outage(poll_env, monkeypatch):
+    poll_env.STATE.write_text(json.dumps({"offset": 0, "poll_unreachable_since": "2026-12-09T11:00:00+00:00"}))
+    monkeypatch.setattr(poll_env.urllib.request, "urlopen", lambda req, timeout: _Resp({"ok": True, "result": []}))
+    poll_env.cmd_poll()
+    assert "poll_unreachable_since" not in json.loads(poll_env.STATE.read_text())
+
+
+def test_sends_are_not_retried(poll_env, monkeypatch):
+    calls = []
+
+    def down(req, timeout):
+        calls.append(1)
+        raise TimeoutError("timed out")
+    monkeypatch.setattr(poll_env.urllib.request, "urlopen", down)
+    with pytest.raises(TimeoutError):
+        poll_env.send("token", "1", "hi")
+    assert len(calls) == 1

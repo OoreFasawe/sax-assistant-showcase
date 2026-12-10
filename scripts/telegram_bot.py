@@ -16,6 +16,7 @@ so polling every few hours from GitHub Actions is enough and needs no server.
 import json
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -51,7 +52,27 @@ class TelegramError(Exception):
 # Bot API (https://core.telegram.org/bots/api)
 # ---------------------------------------------------------------------------------------
 
-def api(token, method, params=None, file_field=None, file_path=None):
+# GitHub's runners occasionally can't reach Telegram for a moment ("Network is unreachable",
+# read timeouts: Dec 5 and Dec 9 2026). Only read-only calls are retried: retrying a send
+# after a timeout could deliver the same message twice.
+RETRY_DELAYS = (5, 20)
+POLL_OUTAGE_ALERT_HOURS = 6   # unread messages wait 24h, so a shorter outage loses nothing
+
+
+def api(token, method, params=None, file_field=None, file_path=None, retries=False):
+    delays = RETRY_DELAYS if retries else ()
+    for delay in delays:
+        try:
+            return _api_once(token, method, params, file_field, file_path)
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            if isinstance(e, urllib.error.HTTPError):
+                raise
+            print(f"{method}: network error ({e}); retrying in {delay}s", file=sys.stderr)
+            time.sleep(delay)
+    return _api_once(token, method, params, file_field, file_path)
+
+
+def _api_once(token, method, params=None, file_field=None, file_path=None):
     url = f"https://api.telegram.org/bot{token}/{method}"
     if file_path:
         # Multipart by hand so we stay dependency-free; only sendDocument needs it.
@@ -293,7 +314,23 @@ def cmd_check_new_posts():
 def cmd_poll():
     token, chat = config()
     state = load_state()
-    updates = api(token, "getUpdates", {"offset": state.get("offset", 0), "timeout": 0})
+    try:
+        updates = api(token, "getUpdates", {"offset": state.get("offset", 0), "timeout": 0},
+                      retries=True)
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        if isinstance(e, urllib.error.HTTPError):
+            raise
+        # Telegram keeps unread messages for 24h and the next tick is ~15 min away, so a blip
+        # isn't worth an alert. Only a long outage is: then fail the run so it gets noticed.
+        now = datetime.now(timezone.utc)
+        since = state.setdefault("poll_unreachable_since", now.isoformat(timespec="seconds"))
+        save_state(state)
+        hours = (now - datetime.fromisoformat(since)).total_seconds() / 3600
+        if hours >= POLL_OUTAGE_ALERT_HOURS:
+            raise TelegramError(f"Telegram unreachable for {hours:.0f}h (since {since}): {e}") from e
+        print(f"Telegram unreachable ({e}); will try again next run.")
+        return
+    state.pop("poll_unreachable_since", None)
     handled = 0
     for u in updates:
         state["offset"] = u["update_id"] + 1
