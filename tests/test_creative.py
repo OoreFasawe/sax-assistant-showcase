@@ -180,7 +180,9 @@ def test_brief_renders_and_logs_creative_results(tmp_path, monkeypatch):
 
     md = "\n".join(brief.render_pitch(passed, "raw main"))
     assert "Reginald withholds the last note" in md and "payoff | 9/10" in md
-    assert "Shelved" in "\n".join(brief.render_pitch(shelved, "raw b1"))
+    shelved_md = "\n".join(brief.render_pitch(shelved, "raw b1"))
+    assert "Below the bar" in shelved_md and "**Hook:**" in shelved_md and "payoff | 7/10" in shelved_md
+    assert brief.summary_pitch(shelved, "raw b1").startswith("⚠️ BELOW THE BAR · Reginald")
     assert "raw b2" in brief.summary_pitch(b["creative"]["backup2"], "raw b2")
     assert "Turn:" in brief.summary_pitch(passed, "raw main", full=True)
     assert "Hook: Caption: They hired me" in brief.summary_pitch(passed, "raw b1")

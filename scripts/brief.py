@@ -511,8 +511,9 @@ def scoreline(review):
 
 
 def render_pitch(result, analyst_pitch, heading_level="###"):
-    """One pitch after the creative loop: the treatment and the editor's scorecard if it
-    passed; if shelved, why, so the empty slot is explained rather than silent."""
+    """One pitch after the creative loop: the treatment and the editor's scorecard. A shelved
+    pitch is shown in full too, marked below the bar: until the editor is calibrated to the
+    creator's taste (BACKLOG A11), they judge whether it was too harsh."""
     if result is None:
         return [f"**{analyst_pitch}**", ""]
     if result["status"] == "unreviewed":
@@ -520,26 +521,26 @@ def render_pitch(result, analyst_pitch, heading_level="###"):
                 f"_Not reviewed by the editor ({result['error']}); this is the analyst's raw pitch._", ""]
     t, take, review = result["treatment"], result["take"], result["review"]
     rounds = len(result["rounds"])
+    L = []
     if result["status"] == "shelved":
-        L = [f"_Shelved: no version reached {creative.PASS_SCORE}/10 on every dimension after "
-             f"{rounds - 1} revision(s). Last try: “{t['logline']}” ({scoreline(review)})._", ""]
-        L += [f"- {s['dimension']} {s['score']}: {s['to_raise']}"
-              for s in review["scores"] if s["score"] < creative.PASS_SCORE]
-        return L + [""]
-    L = [f"**{t['logline']}**", "",
-         f"_Built on:_ {result['direction']['observation']}", "",
-         f"_The moment to send a friend:_ {take['share_moment']}", "",
-         f"{heading_level} Treatment ({t['format']}, {t['length_s']}s, ~{t['est_effort_hours']:g} h)", "",
-         f"**Hook:** {t['hook']}", "",
-         "_Other hooks to try:_ " + " · ".join(f"“{h}”" for h in t["hook_alternatives"]), "",
-         f"**Opening:** {t['opening']}", "",
-         "| s | See | Hear |", "|---|---|---|",
-         *[f"| {b['at_s']} | {b['see']} | {b['hear']} |" for b in t["beats"]], "",
-         f"**Turn:** {t['turn']}", "", f"**Ending:** {t['ending']}", ""]
+        L += [f"> ⚠️ **Below the bar.** No version reached {creative.PASS_SCORE}/10 on every "
+              f"dimension after {rounds - 1} revision(s) ({scoreline(review)}). Shown so you can "
+              "judge whether the editor was too harsh.", ""]
+    verdict = ("passed" if result["status"] == "passed" else "below the bar") + f" after {rounds} read(s)"
+    L += [f"**{t['logline']}**", "",
+          f"_Built on:_ {result['direction']['observation']}", "",
+          f"_The moment to send a friend:_ {take['share_moment']}", "",
+          f"{heading_level} Treatment ({t['format']}, {t['length_s']}s, ~{t['est_effort_hours']:g} h)", "",
+          f"**Hook:** {t['hook']}", "",
+          "_Other hooks to try:_ " + " · ".join(f"“{h}”" for h in t["hook_alternatives"]), "",
+          f"**Opening:** {t['opening']}", "",
+          "| s | See | Hear |", "|---|---|---|",
+          *[f"| {b['at_s']} | {b['see']} | {b['hear']} |" for b in t["beats"]], "",
+          f"**Turn:** {t['turn']}", "", f"**Ending:** {t['ending']}", ""]
     if t["on_screen_text"]:
         L += [f"**On screen:** {t['on_screen_text']}", ""]
     L += [f"**Caption:** {t['post_caption']}", "", f"**Shoot notes:** {t['shoot_notes']}", "",
-          f"{heading_level} Editor's scorecard (passed after {rounds} read(s))", "",
+          f"{heading_level} Editor's scorecard ({verdict})", "",
           "| Dimension | Score | On the page | Why | To raise / protect |", "|---|---|---|---|---|",
           *[f"| {s['dimension']} | {s['score']}/10 | “{s['evidence']}” | {s['reason']} | {s['to_raise']} |"
             for s in review["scores"]], ""]
@@ -599,10 +600,9 @@ def summary_pitch(result, analyst_pitch, full=False):
     if result["status"] == "unreviewed":
         return f"{analyst_pitch} (not reviewed by the editor)"
     t = result["treatment"]
-    if result["status"] == "shelved":
-        return (f"shelved — nothing reached {creative.PASS_SCORE}/10 everywhere "
-                f"(last try: {scoreline(result['review'])}). Details in the full brief.")
-    out = f"{t['logline']}\n   🪝 Hook: {t['hook']}\n   ✉️ {result['take']['share_moment']}"
+    # Shelved pitches are still shown (until A11 calibrates the editor), clearly flagged.
+    flag = "⚠️ BELOW THE BAR · " if result["status"] == "shelved" else ""
+    out = f"{flag}{t['logline']}\n   🪝 Hook: {t['hook']}\n   ✉️ {result['take']['share_moment']}"
     if full:
         out += ("\n   Other hooks: " + " · ".join(t["hook_alternatives"])
                 + f"\n   Opening: {t['opening']}\n   Turn: {t['turn']}\n   Ending: {t['ending']}")
